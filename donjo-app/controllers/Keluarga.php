@@ -771,13 +771,14 @@ class Keluarga extends Admin_Controller
         }
 
         // Prioritas 1: Install paket 'onnxruntime', 'rapidocr[onnxruntime]', 'rapidocr', dan 'opencv-python-headless'
-        $cmd    = "{$prefix}python3 -m pip install --user --upgrade onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
+        $pyBin  = ! empty($infoBefore['python_binary']) ? $infoBefore['python_binary'] : 'python3';
+        $cmd    = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
         $output = [];
         @exec($cmd, $output, $code);
 
         // Fallback PEP 668 (externally managed environment di Debian 12 / Ubuntu 24+)
         if ($code !== 0) {
-            $cmdPep = "{$prefix}python3 -m pip install --user --upgrade --break-system-packages onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
+            $cmdPep = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir --break-system-packages onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
             @exec($cmdPep, $output, $code);
         }
 

@@ -134,9 +134,11 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 					var lat = p.latest ? 'v' + p.latest : (p.error ? 'Gagal cek (' + p.error + ')' : '-');
 					var badge = !p.latest
 						? '<span class="label label-danger">Gagal Cek</span>'
-						: (p.outdated
-							? '<span class="label label-warning">Ada Update</span>'
-							: '<span class="label label-success">Terbaru</span>');
+						: (p.incompatible
+							? '<span class="label label-info">Maksimal u/ Python Anda (' + (p.requires_python || 'butuh Python lebih baru') + ')</span>'
+							: (p.outdated
+								? '<span class="label label-warning">Ada Update</span>'
+								: '<span class="label label-success">Terbaru</span>'));
 					return '<div><code>' + p.name + '</code>: Terpasang <strong>' + cur + '</strong> &rarr; Terbaru <strong>' + lat + '</strong> ' + badge + '</div>';
 				}).join('');
 
@@ -170,7 +172,7 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 			dataType: 'json',
 			success: function(res) {
 				alert(res.message);
-				$('#modalBox').load('<?= site_url('keluarga/dialog_import_scan_kk') ?>');
+				$('#modalBox .fetched-data').load('<?= site_url('keluarga/dialog_import_scan_kk') ?>');
 			},
 			error: function(xhr, status, error) {
 				alert('Terjadi kesalahan koneksi server: ' + error);
@@ -192,7 +194,7 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 			dataType: 'json',
 			success: function(res) {
 				alert(res.message);
-				$('#modalBox').load('<?= site_url('keluarga/dialog_import_scan_kk') ?>');
+				$('#modalBox .fetched-data').load('<?= site_url('keluarga/dialog_import_scan_kk') ?>');
 			},
 			error: function(xhr, status, error) {
 				alert('Terjadi kesalahan koneksi server: ' + error);

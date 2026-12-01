@@ -3,6 +3,7 @@
 ## 2026-12-01
 
 ### Modal OCR KK (`KkScanOcrParser.php`, `Keluarga.php`, `ajax_import_scan_form.php`)
+- Fix: memperbaiki reload isi modal setelah install/update/uninstall OCR agar menargetkan `#modalBox .fetched-data` (tidak menimpa `.modal-dialog`/`.modal-header` di `ajax_import_scan_form.php`), memeriksa kompatibilitas `requires_python` pada `checkPypiUpdates()` (`KkScanOcrParser.php`) agar paket seperti `onnxruntime` pada Python 3.10 tidak terdeteksi update palsu, serta memakai `python_binary` terdeteksi dan `--no-cache-dir` di `Keluarga::ajax_install_ocr()`.
 - Feat: menambahkan tampilan versi terpasang (`rapidocr`, `onnxruntime`, `opencv-python-headless`) pada Diagnostik Hosting serta tombol **Cek Update** on-demand ke PyPI (`Keluarga::ajax_check_ocr_update()` & `KkScanOcrParser::checkPypiUpdates()`) lengkap dengan fallback `urllib.request` Python jika cURL lokal tidak memiliki CA bundle.
 - UI: memisahkan tombol **Reinstall** (saat `$is_latest` sudah terpenuhi) dan **Update** (saat `$is_available` aktif namun dependensi belum lengkap/terbaru) di `donjo-app/views/sid/kependudukan/ajax_import_scan_form.php`.
 

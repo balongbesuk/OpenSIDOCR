@@ -289,15 +289,18 @@ PYTHON;
     {
         $info      = self::getEngineInfo();
         $installed = $info['versions'] ?? [];
+        $pyVer     = preg_replace('/^Python\s+/i', '', trim((string) ($info['python_version'] ?? '')));
         $packages  = ['rapidocr', 'onnxruntime', 'opencv-python-headless'];
         $results   = [];
         $hasUpdate = false;
 
         foreach ($packages as $pkg) {
-            $curVer = $installed[$pkg] ?? '';
-            $latest = '';
-            $error  = '';
-            $url    = "https://pypi.org/pypi/{$pkg}/json";
+            $curVer       = $installed[$pkg] ?? '';
+            $latest       = '';
+            $reqPython    = '';
+            $incompatible = false;
+            $error        = '';
+            $url          = "https://pypi.org/pypi/{$pkg}/json";
 
             $ch = curl_init($url);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
@@ -311,34 +314,43 @@ PYTHON;
             // Fallback ke Python urllib (memakai CA store OS / certifi saat php.ini Windows belum punya curl.cainfo)
             if (($code !== 200 || empty($raw)) && ! empty($info['has_python']) && ! empty($info['has_exec'])) {
                 $pyBin  = $info['python_binary'] ?: 'python3';
-                $pyCode = 'import urllib.request,json; r=urllib.request.urlopen(' . json_encode($url) . ',timeout=5); print(json.loads(r.read().decode())["info"]["version"])';
+                $pyCode = 'import urllib.request,json; r=urllib.request.urlopen(' . json_encode($url) . ',timeout=5); d=json.loads(r.read().decode())["info"]; print(d.get("version","") + "|" + (d.get("requires_python") or ""))';
                 $pyOut  = [];
                 $pyExit = 1;
                 @exec($pyBin . ' -c ' . escapeshellarg($pyCode) . ' 2>&1', $pyOut, $pyExit);
                 if ($pyExit === 0 && ! empty($pyOut)) {
-                    $latest = trim((string) end($pyOut));
-                    $err    = '';
+                    $parts     = explode('|', trim((string) end($pyOut)), 2);
+                    $latest    = trim($parts[0] ?? '');
+                    $reqPython = trim($parts[1] ?? '');
+                    $err       = '';
                 }
             } elseif ($code === 200 && ! empty($raw)) {
-                $json   = json_decode($raw, true);
-                $latest = trim((string) ($json['info']['version'] ?? ''));
+                $json      = json_decode($raw, true);
+                $latest    = trim((string) ($json['info']['version'] ?? ''));
+                $reqPython = trim((string) ($json['info']['requires_python'] ?? ''));
             }
 
             if ($latest === '') {
                 $error = $err ?: "HTTP {$code}";
+            } elseif ($pyVer !== '' && preg_match('/>=\s*([0-9]+(?:\.[0-9]+)*)/', $reqPython, $m)) {
+                if (version_compare($pyVer, $m[1], '<')) {
+                    $incompatible = true;
+                }
             }
 
-            $outdated = ($curVer === '') || ($latest !== '' && version_compare($curVer, $latest, '<'));
+            $outdated = ! $incompatible && (($curVer === '') || ($latest !== '' && version_compare($curVer, $latest, '<')));
             if ($outdated) {
                 $hasUpdate = true;
             }
 
             $results[] = [
-                'name'      => $pkg,
-                'installed' => $curVer,
-                'latest'    => $latest,
-                'outdated'  => $outdated,
-                'error'     => $error,
+                'name'            => $pkg,
+                'installed'       => $curVer,
+                'latest'          => $latest,
+                'requires_python' => $reqPython,
+                'incompatible'    => $incompatible,
+                'outdated'        => $outdated,
+                'error'           => $error,
             ];
         }
 
