@@ -2,7 +2,13 @@
 
 ## 2026-12-01
 
+### Pendaftaran Layanan Mandiri (`/layanan-mandiri/daftar` & `/layanan-mandiri/masuk`)
+- Security & Simplification: menyederhanakan unggahan verifikasi pendaftaran menjadi 1 foto **Selfie Memegang KTP** (`donjo-app/views/fmandiri/pendaftaran.php`, `donjo-app/models/Mandiri_model.php`), memperbaiki bug trailing slash `LOKASI_PENDAFTARAN`, membatasi ukuran 1MB, memvalidasi `getimagesize()` + re-encode GD (hapus metadata EXIF/polyglot), mengembalikan error bila upload gagal, serta menambahkan validasi input server-side di `Daftar::proses_daftar()` (`donjo-app/controllers/fmandiri/Daftar.php`).
+- Privacy: mengubah pratinjau berkas verifikasi admin di `donjo-app/views/mandiri/ajax_verifikasi_warga.php` memakai `to_base64()` agar tetap tampil saat akses publik ke `desa/upload/pendaftaran/` diblokir.
+- UI & Mobile UX: menyembunyikan tombol login **E-KTP** saat diakses di luar anjungan (`!$cek_anjungan`) dan menyembunyikan judul ganda **Masuk Warga** saat mode pendaftaran (`donjo-app/views/fmandiri/masuk.php`), merapikan urutan field HP (`NIK`/`KK` lalu `PIN`/`Konfirmasi PIN`) dengan `inputmode="numeric"`, serta mengganti input tanggal lahir ke native `<input type="date">`.
+
 ### Layanan Mandiri Dokumen (`/layanan-mandiri/dokumen`)
+- Fix: mendaftarkan route `layanan-mandiri/dokumen/lihat/(:num)` di `donjo-app/config/routes/mandiri.php` agar tombol **Lihat Dokumen** tidak 404.
 - Fix: memperbaiki bug tampilan pagination DataTables (3 kotak kosong di samping tombol `Selanjutnya`) dan tinggi input `Cari:` di `donjo-app/views/fmandiri/template.php`.
 - Feat: menambahkan endpoint `Dokumen::lihat($id)` (`donjo-app/controllers/fmandiri/Dokumen.php`) serta tombol **Lihat Dokumen** (`fa-eye`, `target="_blank"`) di `donjo-app/views/fmandiri/dokumen/index.php`.
 - UI: mengganti popup konfirmasi hapus bawaan browser (`confirm()`) menjadi modal konfirmasi `#modal-hapus-dokumen` di `donjo-app/views/fmandiri/dokumen/index.php`.

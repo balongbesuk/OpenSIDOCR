@@ -325,18 +325,20 @@
                 </a>
             </div>
 
-            <div class="w-full max-w-md my-auto">
+            <div class="w-full <?= $this->session->daftar ? 'max-w-lg' : 'max-w-md' ?> my-auto">
                 <!-- Mobile Logo -->
-                <div class="lg:hidden mb-12 text-center">
-                    <img src="<?= gambar_desa($header['logo']) ?>" alt="Logo" width="64" height="64" class="h-16 w-auto mx-auto mb-4" />
+                <div class="lg:hidden mb-6 sm:mb-10 text-center">
+                    <img src="<?= gambar_desa($header['logo']) ?>" alt="Logo" width="64" height="64" class="h-14 sm:h-16 w-auto mx-auto mb-3 sm:mb-4" />
                     <h1 class="font-display text-2xl font-bold text-slate-900 leading-tight">Layanan Mandiri</h1>
                     <p class="text-slate-500 text-sm font-medium"><?= $header['nama_desa'] ?></p>
                 </div>
 
-                <div class="mb-10">
-                    <h2 class="font-display text-3xl font-extrabold text-slate-900 mb-2">Masuk Warga</h2>
-                    <p class="text-slate-500 font-medium">Gunakan NIK dan PIN Anda untuk masuk.</p>
-                </div>
+                <?php if (! $this->session->daftar && ! $this->session->daftar_verifikasi) : ?>
+                    <div class="mb-8 sm:mb-10">
+                        <h2 class="font-display text-3xl font-extrabold text-slate-900 mb-2">Masuk Warga</h2>
+                        <p class="text-slate-500 font-medium">Gunakan NIK dan PIN Anda untuk masuk.</p>
+                    </div>
+                <?php endif; ?>
 
                 <?php if ($this->session->mandiri_wait == 1) : ?>
                     <div class="text-center py-12 bg-red-50 rounded-[2.5rem] border border-red-100 px-6">
@@ -422,18 +424,22 @@
                                         <i class="fa-solid fa-right-to-bracket text-lg"></i>
                                     </button>
 
-                                    <div class="grid grid-cols-2 gap-4">
-                                        <a href="<?= site_url('layanan-mandiri/masuk-ektp') ?>" class="h-14 flex items-center justify-center space-x-2 border-2 border-slate-100 rounded-2xl text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors">
-                                            <i class="fa-solid fa-credit-card"></i>
-                                            <span>E-KTP</span>
-                                        </a>
-                                        <?php if ($this->setting->tampilkan_pendaftaran) : ?>
-                                            <a href="<?= site_url('layanan-mandiri/daftar') ?>" class="h-14 flex items-center justify-center space-x-2 border-2 border-slate-100 rounded-2xl text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors">
-                                                <i class="fa-solid fa-user-plus"></i>
-                                                <span>DAFTAR</span>
-                                            </a>
-                                        <?php endif; ?>
-                                    </div>
+                                    <?php if ($cek_anjungan || $this->setting->tampilkan_pendaftaran) : ?>
+                                        <div class="grid <?= ($cek_anjungan && $this->setting->tampilkan_pendaftaran) ? 'grid-cols-2' : 'grid-cols-1' ?> gap-4">
+                                            <?php if ($cek_anjungan) : ?>
+                                                <a href="<?= site_url('layanan-mandiri/masuk-ektp') ?>" class="h-14 flex items-center justify-center space-x-2 border-2 border-slate-100 rounded-2xl text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors">
+                                                    <i class="fa-solid fa-credit-card"></i>
+                                                    <span>E-KTP</span>
+                                                </a>
+                                            <?php endif; ?>
+                                            <?php if ($this->setting->tampilkan_pendaftaran) : ?>
+                                                <a href="<?= site_url('layanan-mandiri/daftar') ?>" class="h-14 flex items-center justify-center space-x-2 border-2 border-slate-100 rounded-2xl text-slate-600 text-xs font-bold hover:bg-slate-50 transition-colors">
+                                                    <i class="fa-solid fa-user-plus"></i>
+                                                    <span>DAFTAR</span>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
                                     <p class="text-[11px] text-slate-500 text-center leading-relaxed pt-1">
                                         Belum memiliki PIN atau lupa? Bawa e-KTP ke kantor desa untuk pembuatan PIN.
                                     </p>
@@ -596,7 +602,7 @@
                 else $('#pin').focus();
             }
 
-            if ($('#daftar_tgl_lahir').length && typeof $.fn.datetimepicker === 'function') {
+            if ($('#daftar_tgl_lahir').length && $('#daftar_tgl_lahir').attr('type') !== 'date' && typeof $.fn.datetimepicker === 'function') {
                 $('#daftar_tgl_lahir').datetimepicker({
                     format: 'DD-MM-YYYY',
                     locale: 'id',

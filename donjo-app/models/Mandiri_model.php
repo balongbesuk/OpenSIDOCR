@@ -331,21 +331,26 @@ class Mandiri_model extends MY_Model
         if (null !== ($penduduk = $this->cek_pendaftaran($data['nama'], $data['nik'], $data['tgl_lahir'], $data['kk']))) {
             if (! $this->cek_layanan_mandiri($penduduk->id)) {
                 $data_penduduk['id'] = $penduduk->id;
-                $this->insert_daftar($data_penduduk, $data);
+                if ($this->insert_daftar($data_penduduk, $data)) {
+                    $session = [
+                        'is_verifikasi' => $data_penduduk,
+                    ];
+                    $this->session->set_userdata($session);
 
-                $session = [
-                    'is_verifikasi' => $data_penduduk,
-                ];
-                $this->session->set_userdata($session);
-
-                // Ambil data sementara untuk ditampilkan
-                $respon = [
-                    'status' => 1,
-                    'nik'    => $data['nik'],
-                    'pin'    => $data['pin2'],
-                    'pesan'  => 'untuk melengkapi pendaftaran Silahkan Verifikasi Email dan Telegram',
-                    'aksi'   => site_url('/layanan-mandiri/daftar/verifikasi/telegram'), // TODO issue
-                ];
+                    // Ambil data sementara untuk ditampilkan
+                    $respon = [
+                        'status' => 1,
+                        'nik'    => $data['nik'],
+                        'pin'    => $data['pin2'],
+                        'pesan'  => 'untuk melengkapi pendaftaran Silahkan Verifikasi Email dan Telegram',
+                        'aksi'   => site_url('/layanan-mandiri/daftar/verifikasi/telegram'), // TODO issue
+                    ];
+                } else {
+                    $respon = [
+                        'status' => -1,
+                        'pesan'  => $this->session->error_msg ?: 'Gagal mengunggah foto verifikasi. Pastikan file berupa gambar JPG, PNG, atau GIF maksimal 1MB.',
+                    ];
+                }
             } elseif ($this->cek_layanan_mandiri($penduduk->id) && ! $this->otp_library->driver('telegram')->cek_verifikasi_otp($penduduk->id)) {
                 $data_penduduk['id']        = $penduduk->id;
                 $data_penduduk['config_id'] = $this->config_id;
@@ -408,71 +413,85 @@ class Mandiri_model extends MY_Model
 
     public function insert_daftar($data_penduduk, &$data)
     {
-        $scan = [];
-
-        for ($i = 0; $i < 3; $i++) {
-            $value = $this->upload_scan($i + 1);
-            if ($value == null) {
-                continue;
-            }
-            $scan[] = $value;
+        $selfie = $this->upload_scan(3);
+        if (empty($selfie)) {
+            return false;
         }
 
-        if (count($scan) == 3) {
-            $this->db->insert('tweb_penduduk_mandiri', [
-                'id_pend'      => $data_penduduk['id'],
-                'config_id'    => $this->config_id,
-                'aktif'        => 0,
-                'scan_ktp'     => empty($scan[0]) ? null : $scan[0],
-                'scan_kk'      => empty($scan[1]) ? null : $scan[1],
-                'foto_selfie'  => empty($scan[2]) ? null : $scan[2],
-                'ganti_pin'    => 0,
-                'pin'          => hash_pin(bilangan($data['pin2'])),
-                'tanggal_buat' => date('Y-m-d H:i:s'),
-            ]);
-        } else {
-            $respon = [
-                'status' => -1,
-                'pesan'  => 'Mohon Maaf, pendaftaran anda tidak dapat di proses. Silahkan periksa kembali unggahan anda.',
-            ];
-            $this->session->set_flashdata('info_pendaftaran', $respon);
-
-            redirect('layanan-mandiri/daftar');
-        }
+        return (bool) $this->db->insert('tweb_penduduk_mandiri', [
+            'id_pend'      => $data_penduduk['id'],
+            'config_id'    => $this->config_id,
+            'aktif'        => 0,
+            'scan_ktp'     => null,
+            'scan_kk'      => null,
+            'foto_selfie'  => $selfie,
+            'ganti_pin'    => 0,
+            'pin'          => hash_pin(bilangan($data['pin2'])),
+            'tanggal_buat' => date('Y-m-d H:i:s'),
+        ]);
     }
 
-    protected function upload_scan($key = 1)
+    protected function upload_scan($key = 3)
     {
+        $uploadDir = rtrim(LOKASI_PENDAFTARAN, '/\\') . DIRECTORY_SEPARATOR;
         $this->load->library('MY_Upload', null, 'upload');
         $this->uploadConfig = [
-            'upload_path'   => LOKASI_PENDAFTARAN,
+            'upload_path'   => $uploadDir,
             'allowed_types' => 'gif|jpg|jpeg|png',
-            'max_size'      => max_upload() * 1024,
+            'max_size'      => 1024,
         ];
 
-        $uploadData = null;
-        // Inisialisasi library 'upload'
         $this->upload->initialize($this->uploadConfig);
-        // Upload sukses
-        if ($this->upload->do_upload("scan_{$key}")) {
-            $uploadData = $this->upload->data();
-            // Buat nama file unik agar url file susah ditebak dari browser
-            $namaFileUnik = tambahSuffixUniqueKeNamaFile($uploadData['file_name']);
-            // Ganti nama file asli dengan nama unik untuk mencegah akses langsung dari browser
-            $fileRenamed = rename(
-                $this->uploadConfig['upload_path'] . $uploadData['file_name'],
-                $this->uploadConfig['upload_path'] . $namaFileUnik
-            );
-            // Ganti nama di array upload jika file berhasil di-rename --
-            // jika rename gagal, fallback ke nama asli
-            $uploadData['file_name'] = $fileRenamed ? $namaFileUnik : $uploadData['file_name'];
-        }
-        // Upload gagal
-        else {
-            session_error($this->upload->display_errors());
+        if (! $this->upload->do_upload("scan_{$key}")) {
+            session_error($this->upload->display_errors('', ''));
+
+            return null;
         }
 
-        return (! empty($uploadData)) ? $uploadData['file_name'] : null;
+        $uploadData = $this->upload->data();
+        $fullPath   = $uploadDir . $uploadData['file_name'];
+
+        // Validasi konten gambar asli & hapus metadata EXIF/polyglot dengan re-encode jika GD tersedia
+        $imageInfo = @getimagesize($fullPath);
+        $allowed   = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF];
+        if (! $imageInfo || ! in_array($imageInfo[2], $allowed, true)) {
+            @unlink($fullPath);
+            session_error('Berkas yang diunggah bukan gambar yang valid (JPG, PNG, atau GIF).');
+
+            return null;
+        }
+
+        if (function_exists('imagecreatefromjpeg') && function_exists('imagejpeg')) {
+            $img = null;
+            if ($imageInfo[2] === IMAGETYPE_JPEG) {
+                $img = @imagecreatefromjpeg($fullPath);
+                if ($img) {
+                    @imagejpeg($img, $fullPath, 90);
+                }
+            } elseif ($imageInfo[2] === IMAGETYPE_PNG && function_exists('imagecreatefrompng')) {
+                $img = @imagecreatefrompng($fullPath);
+                if ($img) {
+                    @imagealphablending($img, false);
+                    @imagesavealpha($img, true);
+                    @imagepng($img, $fullPath);
+                }
+            } elseif ($imageInfo[2] === IMAGETYPE_GIF && function_exists('imagecreatefromgif')) {
+                $img = @imagecreatefromgif($fullPath);
+                if ($img) {
+                    @imagegif($img, $fullPath);
+                }
+            }
+            if ($img) {
+                imagedestroy($img);
+            }
+        }
+
+        $namaFileUnik = tambahSuffixUniqueKeNamaFile($uploadData['file_name']);
+        if (@rename($fullPath, $uploadDir . $namaFileUnik)) {
+            return $namaFileUnik;
+        }
+
+        return $uploadData['file_name'];
     }
 
     //Login Layanan Mandiri

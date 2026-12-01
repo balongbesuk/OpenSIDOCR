@@ -95,6 +95,7 @@ $route[$mandiri . '/dokumen/tambah']       = MANDIRI . '/dokumen/tambah';
 $route[$mandiri . '/dokumen/ubah/(:num)']  = MANDIRI . '/dokumen/ubah/$1';
 $route[$mandiri . '/dokumen/hapus/(:num)'] = MANDIRI . '/dokumen/hapus/$1';
 $route[$mandiri . '/dokumen/unduh/(:num)'] = MANDIRI . '/dokumen/unduh/$1';
+$route[$mandiri . '/dokumen/lihat/(:num)'] = MANDIRI . '/dokumen/lihat/$1';
 
 // Lapak
 $route[$mandiri . '/lapak']        = MANDIRI . '/lapak';

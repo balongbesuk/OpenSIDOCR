@@ -59,18 +59,24 @@
 		</table>
 		<div class="box box-danger">
 			<div class="box-body">
-				<div class="form-group">
-					<label for="exampleInputEmail1">Scan KTP</label>
-					<img class="img-responsive" src="<?= base_url("desa/upload/pendaftaran/{$penduduk['scan_ktp']}") ?>" alt="Scan KTP"/>
-				</div>
-				<div class="form-group">
-					<label for="exampleInputPassword1">Scan KK</label>
-					<img class="img-responsive" src="<?= base_url("desa/upload/pendaftaran/{$penduduk['scan_kk']}") ?>" alt="Scan KK"/>
-				</div>
-				<div class="form-group">
-					<label for="exampleInputPassword1">Foto Selfie</label>
-					<img class="img-responsive" src="<?= base_url("desa/upload/pendaftaran/{$penduduk['foto_selfie']}") ?>" alt="Foto Selfie"/>
-				</div>
+				<?php if (! empty($penduduk['scan_ktp'])) : ?>
+					<div class="form-group">
+						<label>Scan KTP</label>
+						<img class="img-responsive" src="<?= to_base64(LOKASI_PENDAFTARAN . '/' . $penduduk['scan_ktp']) ?>" alt="Scan KTP"/>
+					</div>
+				<?php endif; ?>
+				<?php if (! empty($penduduk['scan_kk'])) : ?>
+					<div class="form-group">
+						<label>Scan KK</label>
+						<img class="img-responsive" src="<?= to_base64(LOKASI_PENDAFTARAN . '/' . $penduduk['scan_kk']) ?>" alt="Scan KK"/>
+					</div>
+				<?php endif; ?>
+				<?php if (! empty($penduduk['foto_selfie'])) : ?>
+					<div class="form-group">
+						<label>Foto Selfie</label>
+						<img class="img-responsive" src="<?= to_base64(LOKASI_PENDAFTARAN . '/' . $penduduk['foto_selfie']) ?>" alt="Foto Selfie"/>
+					</div>
+				<?php endif; ?>
 			</div>
 		</div>
 		<div class="form-group">

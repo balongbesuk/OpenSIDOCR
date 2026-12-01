@@ -79,22 +79,37 @@ class Daftar extends Web_Controller
     public function proses_daftar()
     {
         $post              = $this->input->post();
-        $data['nama']      = $post['daftar_nama'];
-        $data['nik']       = $post['daftar_nik'];
-        $data['kk']        = $post['daftar_kk'];
-        $data['tgl_lahir'] = date('Y-m-d', strtotime($post['daftar_tgl_lahir']));
-        $data['pin1']      = $post['daftar_pin1'];
-        $data['pin2']      = $post['daftar_pin2'];
+        $data['nama']      = trim((string) ($post['daftar_nama'] ?? ''));
+        $data['nik']       = trim((string) ($post['daftar_nik'] ?? ''));
+        $data['kk']        = trim((string) ($post['daftar_kk'] ?? ''));
+        $tglRaw            = trim((string) ($post['daftar_tgl_lahir'] ?? ''));
+        $timestamp         = $tglRaw !== '' ? strtotime($tglRaw) : false;
+        $data['tgl_lahir'] = $timestamp ? date('Y-m-d', $timestamp) : '';
+        $data['pin1']      = trim((string) ($post['daftar_pin1'] ?? ''));
+        $data['pin2']      = trim((string) ($post['daftar_pin2'] ?? ''));
 
-        if ($data['pin1'] == $data['pin2']) {
-            $this->mandiri_model->pendaftaran_mandiri($data);
-        } else {
-            $respon = [
-                'status' => -1,
-                'pesan'  => 'Mohon Maaf, PIN yang dimasukan tidak sama',
-            ];
-            $this->session->set_flashdata('info_pendaftaran', $respon);
+        $error = null;
+        if ($data['nama'] === '' || $data['tgl_lahir'] === '') {
+            $error = 'Nama lengkap dan tanggal lahir wajib diisi dengan benar.';
+        } elseif (! ctype_digit($data['nik']) || strlen($data['nik']) !== 16) {
+            $error = 'NIK harus terdiri dari 16 digit angka.';
+        } elseif (! ctype_digit($data['kk']) || strlen($data['kk']) !== 16) {
+            $error = 'Nomor KK harus terdiri dari 16 digit angka.';
+        } elseif (! ctype_digit($data['pin1']) || strlen($data['pin1']) !== 6) {
+            $error = 'PIN harus terdiri dari 6 digit angka.';
+        } elseif ($data['pin1'] !== $data['pin2']) {
+            $error = 'Mohon Maaf, PIN yang dimasukan tidak sama';
         }
+
+        if ($error !== null) {
+            $this->session->set_flashdata('info_pendaftaran', [
+                'status' => -1,
+                'pesan'  => $error,
+            ]);
+            redirect('layanan-mandiri/daftar');
+        }
+
+        $this->mandiri_model->pendaftaran_mandiri($data);
         redirect('layanan-mandiri/daftar');
     }
 }
