@@ -2,6 +2,11 @@
 
 ## 2026-12-01
 
+### Permohonan Surat & Aset Layanan Mandiri (`buat_surat.php`, `pilihan_syarat.php`, `template.php`)
+- Feat: menambahkan unggah dokumen syarat surat langsung tanpa pindah halaman via AJAX (`layanan-mandiri/dokumen/unggah-ajax` di `donjo-app/controllers/fmandiri/Dokumen.php`, `donjo-app/config/routes/mandiri.php`, `donjo-app/views/fmandiri/pilihan_syarat.php`, dan `donjo-app/views/fmandiri/buat_surat.php`) lengkap dengan validasi file & token CSRF.
+- Fix: mengaktifkan kembali kewajiban melengkapi seluruh syarat dokumen di client (`select[name^='syarat[']` di `buat_surat.php`) dan server (`donjo-app/controllers/fmandiri/Surat.php`), memperbaiki tinggi `<select>` syarat yang terpotong serta bug kutip tunggal di `pilihan_syarat.php`.
+- Fix: memperbaiki 5 error 404 aset JS di Layanan Mandiri (`jquery.validate.min.js`, `messages_id.js` di `donjo-app/views/fmandiri/template.php`, dan `dataTables.indonesian.lang` di `donjo-app/views/fmandiri/dokumen/index.php`).
+
 ### Pendaftaran Layanan Mandiri (`/layanan-mandiri/daftar` & `/layanan-mandiri/masuk`)
 - Security & Simplification: menyederhanakan unggahan verifikasi pendaftaran menjadi 1 foto **Selfie Memegang KTP** (`donjo-app/views/fmandiri/pendaftaran.php`, `donjo-app/models/Mandiri_model.php`), memperbaiki bug trailing slash `LOKASI_PENDAFTARAN`, membatasi ukuran 1MB, memvalidasi `getimagesize()` + re-encode GD (hapus metadata EXIF/polyglot), mengembalikan error bila upload gagal, serta menambahkan validasi input server-side di `Daftar::proses_daftar()` (`donjo-app/controllers/fmandiri/Daftar.php`).
 - Privacy: mengubah pratinjau berkas verifikasi admin di `donjo-app/views/mandiri/ajax_verifikasi_warga.php` memakai `to_base64()` agar tetap tampil saat akses publik ke `desa/upload/pendaftaran/` diblokir.

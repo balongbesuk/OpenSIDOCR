@@ -139,6 +139,57 @@ class Dokumen extends Mandiri_Controller
         $this->unduh($id, true);
     }
 
+    public function unggah_ajax()
+    {
+        $id_syarat = (int) $this->input->post('id_syarat', true);
+        $nama      = trim(strip_tags((string) $this->input->post('nama', true)));
+        if ($nama === '') {
+            $nama = 'Dokumen Persyaratan';
+        }
+        if (mb_strlen($nama) > 150) {
+            $nama = mb_substr($nama, 0, 150);
+        }
+
+        $csrf = [
+            'csrf_name' => $this->security->get_csrf_token_name(),
+            'csrf_hash' => $this->security->get_csrf_hash(),
+        ];
+
+        if ($id_syarat <= 0) {
+            return json(array_merge(['status' => false, 'pesan' => 'Jenis syarat dokumen tidak valid.'], $csrf), 422);
+        }
+
+        if (empty($_FILES['satuan']['name']) || $_FILES['satuan']['error'] !== UPLOAD_ERR_OK) {
+            return json(array_merge(['status' => false, 'pesan' => 'Silakan pilih berkas JPG, PNG, atau PDF terlebih dahulu.'], $csrf), 422);
+        }
+
+        if ($err = $this->validate_uploaded_file($_FILES['satuan'])) {
+            return json(array_merge(['status' => false, 'pesan' => $err], $csrf), 422);
+        }
+
+        $_POST['id_pend']   = $this->is_login->id_pend;
+        $_POST['nama']      = $nama;
+        $_POST['id_syarat'] = $id_syarat;
+
+        if ($this->web_dokumen_model->insert(true)) {
+            $id_dokumen = (int) $this->db->insert_id();
+
+            return json(array_merge([
+                'status' => true,
+                'pesan'  => 'Dokumen berhasil diunggah.',
+                'data'   => [
+                    'id'   => $id_dokumen,
+                    'nama' => $nama,
+                ],
+            ], $csrf));
+        }
+
+        return json(array_merge([
+            'status' => false,
+            'pesan'  => $this->session->error_msg ?: 'Gagal menyimpan dokumen.',
+        ], $csrf), 500);
+    }
+
     /**
      * Validasi Form & Keamanan Berkas Dokumen (Anti-Hacking & Anti-Bypass)
      */
@@ -191,29 +242,32 @@ class Dokumen extends Mandiri_Controller
      */
     private function security_check_file($file, $redirect_target)
     {
-        $filename   = strtolower($file['name']);
-        $file_size  = (int) $file['size'];
-        $tmp_name   = $file['tmp_name'];
+        if ($error = $this->validate_uploaded_file($file)) {
+            redirect_with('error', $error, $redirect_target);
+        }
+    }
 
-        // A. Cek upload via HTTP POST
-        if (!is_uploaded_file($tmp_name)) {
-            redirect_with('error', 'Peringatan Keamanan: Berkas tidak valid.', $redirect_target);
+    private function validate_uploaded_file($file)
+    {
+        $filename  = strtolower($file['name']);
+        $file_size = (int) $file['size'];
+        $tmp_name  = $file['tmp_name'];
+
+        if (! is_uploaded_file($tmp_name)) {
+            return 'Peringatan Keamanan: Berkas tidak valid.';
         }
 
-        // B. Cek Double Extension & Blacklist Ekstensi Berbahaya
         $dangerous_patterns = '/\.(php|phtml|php3|php4|php5|phps|phar|inc|pl|py|cgi|asp|aspx|jsp|exe|sh|bash|bat|cmd|js|vbs|htaccess|config)[\.\s]/i';
         if (preg_match($dangerous_patterns, $filename)) {
-            redirect_with('error', 'Peringatan Keamanan: Format nama berkas berpotensi membahayakan sistem.', $redirect_target);
+            return 'Peringatan Keamanan: Format nama berkas berpotensi membahayakan sistem.';
         }
 
-        // C. Whitelist Ekstensi File
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $ext          = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         $allowed_exts = ['jpg', 'jpeg', 'png', 'pdf'];
-        if (!in_array($ext, $allowed_exts)) {
-            redirect_with('error', 'Format berkas tidak diizinkan. Hanya mendukung file JPG, PNG, dan PDF.', $redirect_target);
+        if (! in_array($ext, $allowed_exts, true)) {
+            return 'Format berkas tidak diizinkan. Hanya mendukung file JPG, PNG, dan PDF.';
         }
 
-        // D. Whitelist MIME Type Asli (Cek Magic Bytes Menggunakan finfo)
         if (function_exists('finfo_open')) {
             $finfo = finfo_open(FILEINFO_MIME_TYPE);
             $mime  = strtolower(finfo_file($finfo, $tmp_name));
@@ -226,23 +280,23 @@ class Dokumen extends Mandiri_Controller
                 'pdf'  => ['application/pdf', 'application/x-pdf', 'application/acrobat', 'applications/vnd.pdf', 'text/pdf'],
             ];
 
-            if (!isset($allowed_mimes[$ext]) || !in_array($mime, $allowed_mimes[$ext])) {
-                redirect_with('error', 'Peringatan Keamanan: Tipe konten berkas (' . htmlspecialchars($mime) . ') tidak sesuai dengan format asli.', $redirect_target);
+            if (! isset($allowed_mimes[$ext]) || ! in_array($mime, $allowed_mimes[$ext], true)) {
+                return 'Peringatan Keamanan: Tipe konten berkas (' . htmlspecialchars($mime) . ') tidak sesuai dengan format asli.';
             }
         }
 
-        // E. Cek Ukuran File Maksimal
         $max_size_bytes = (int) max_upload() * 1024 * 1024;
         if ($file_size > $max_size_bytes) {
-            redirect_with('error', 'Ukuran berkas melebihi batas maksimal yang diperbolehkan (' . max_upload() . ' MB).', $redirect_target);
+            return 'Ukuran berkas melebihi batas maksimal yang diperbolehkan (' . max_upload() . ' MB).';
         }
 
-        // F. Cek Polyglot Webshell (Pemeriksaan Script Embedded di dalam Berkas)
         $sample_content = file_get_contents($tmp_name, false, null, 0, 2048);
         if ($sample_content !== false) {
             if (preg_match('/(<\?php|<\?=|<script\b|eval\s*\(|base64_decode\s*\(|system\s*\(|shell_exec\s*\()/i', $sample_content)) {
-                redirect_with('error', 'Peringatan Keamanan: Konten berkas terdeteksi mengandung skrip yang tidak diizinkan.', $redirect_target);
+                return 'Peringatan Keamanan: Konten berkas terdeteksi mengandung skrip yang tidak diizinkan.';
             }
         }
+
+        return null;
     }
 }

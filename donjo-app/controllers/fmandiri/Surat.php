@@ -144,6 +144,7 @@ class Surat extends Mandiri_Controller
                         'dokumen'           => $dokumen,
                         'syarat_permohonan' => $syarat_permohonan ? json_decode($syarat_permohonan->syarat, true) : null,
                         'syarat_id'         => $baris->ref_syarat_id,
+                        'syarat_nama'       => $baris->ref_syarat_nama,
                         'cek_anjungan'      => $this->cek_anjungan,
                     ], true);
                     $row[]           = $pilihan_dokumen;
@@ -223,9 +224,25 @@ class Surat extends Mandiri_Controller
 
                 foreach ($post['syarat'] as $key => $val) {
                     $val_clean = (int) $val;
-                    if (in_array($val_clean, $valid_dokumen_ids, true)) {
+                    if (in_array($val_clean, $valid_dokumen_ids, true) || ($this->cek_anjungan && $val_clean === -1)) {
                         $syarat_sanitized[(int) $key] = $val_clean;
                     }
+                }
+            }
+
+            // Wajib lengkapi semua syarat dokumen yang disyaratkan oleh jenis surat
+            $suratMaster  = FormatSurat::select(['syarat_surat'])->find($id_surat);
+            $syarat_wajib = $suratMaster && ! empty($suratMaster->syarat_surat)
+                ? (json_decode($suratMaster->syarat_surat, true) ?: [])
+                : [];
+            foreach ($syarat_wajib as $wajib_id) {
+                if (! isset($syarat_sanitized[(int) $wajib_id])) {
+                    $this->session->set_flashdata('notif', [
+                        'status' => 1,
+                        'pesan'  => 'Semua dokumen persyaratan surat wajib dilengkapi terlebih dahulu.',
+                    ]);
+                    redirect('layanan-mandiri/surat/buat' . ($id ? "/{$id}" : ''));
+                    return;
                 }
             }
 

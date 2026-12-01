@@ -415,8 +415,8 @@ if ($id_pend_login) {
 	</style>
 
 	<script src="<?= asset('bootstrap/js/jquery.min.js') ?>"></script>
-	<script src="<?= asset('bootstrap/js/jquery.validate.min.js') ?>"></script>
-	<script src="<?= asset('bootstrap/js/localization/messages_id.js') ?>"></script>
+	<script src="<?= asset('js/jquery.validate.min.js') ?>"></script>
+	<script src="<?= asset('js/localization/messages_id.js') ?>"></script>
 	<script type="text/javascript">
 		const BASE_URL = "<?= base_url() ?>";
 		const SITE_URL = "<?= site_url() ?>";
@@ -931,8 +931,6 @@ if ($id_pend_login) {
 	<script src="<?= asset('front/js/jquery-confirm.min.js') ?>"></script>
 	<script src="<?= asset('bootstrap/js/jquery.dataTables.min.js') ?>"></script>
 	<script src="<?= asset('bootstrap/js/dataTables.bootstrap.min.js') ?>"></script>
-	<script src="<?= asset('bootstrap/js/jquery.validate.min.js') ?>"></script>
-	<script src="<?= asset('bootstrap/js/localization/messages_id.js') ?>"></script>
 
 	<?php if (cek_koneksi_internet()): ?>
 		<script src="https://cdn.jsdelivr.net/npm/smartwizard@5/dist/js/jquery.smartWizard.min.js"></script>

@@ -162,7 +162,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
 			],
 			order: [[3, 'asc']],
 			'language': {
-				'url': BASE_URL + '/assets/bootstrap/js/dataTables.indonesian.lang'
+				'url': "<?= asset('bootstrap/js/dataTables.indonesian.lang') ?>"
 			}
 		});
 

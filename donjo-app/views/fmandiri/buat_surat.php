@@ -937,7 +937,7 @@ if (!function_exists('get_surat_visual')) {
 			var namaSyaratBelum = '';
 
 			if ($('.ada_syarat').is(':visible')) {
-				var syaratSelects = $("select[name='syarat[]']");
+				var syaratSelects = $("select[name^='syarat[']");
 				
 				if (syaratSelects.length > 0) {
 					syaratSelects.each(function() {
@@ -946,7 +946,7 @@ if (!function_exists('get_surat_visual')) {
 						var namaSyarat = row.find('td:nth-child(2)').text().trim() || 'Syarat Dokumen';
 						var namaBerkas = $(this).find('option:selected').text().trim();
 
-						if (!val || val === '-1') {
+						if (!val) {
 							syaratBelumLengkap = true;
 							elemSyaratBelum = this;
 							namaSyaratBelum = namaSyarat;
@@ -960,7 +960,7 @@ if (!function_exists('get_surat_visual')) {
 					});
 
 					if (syaratBelumLengkap) {
-						tampilkanPeringatan('<strong>Persyaratan belum lengkap!</strong><br>Dokumen untuk <strong>"' + namaSyaratBelum + '"</strong> belum dipilih. Silakan pilih berkas dari arsip digital Anda.', elemSyaratBelum);
+						tampilkanPeringatan('<strong>Persyaratan belum lengkap!</strong><br>Dokumen untuk <strong>"' + namaSyaratBelum + '"</strong> belum dipilih atau diunggah.', elemSyaratBelum);
 						return false;
 					}
 				}
@@ -1023,6 +1023,69 @@ if (!function_exists('get_surat_visual')) {
 			
 			// Submit native form ke server
 			form.submit();
+		});
+
+		$(document).on('change', '.input-unggah-syarat', function() {
+			var $input = $(this);
+			var file = this.files && this.files[0];
+			if (!file) return;
+
+			var $wrap = $input.closest('.form-group');
+			var $btn = $wrap.find('.btn-unggah-syarat');
+			var $select = $wrap.find('select.syarat');
+			var $status = $wrap.find('.status-unggah-syarat');
+
+			var formData = new FormData();
+			formData.append('satuan', file);
+			formData.append('id_syarat', $input.data('syarat-id'));
+			formData.append('nama', $input.data('syarat-nama') || 'Dokumen Persyaratan');
+
+			if (typeof getCsrfToken === 'function' && typeof csrfParam !== 'undefined') {
+				formData.append(csrfParam, getCsrfToken());
+			} else {
+				var $csrf = $('#validasi input[type="hidden"]').first();
+				if ($csrf.length && $csrf.attr('name')) {
+					formData.append($csrf.attr('name'), $csrf.val());
+				}
+			}
+
+			$status.hide().text('');
+			$btn.css({ 'pointer-events': 'none', 'opacity': '0.7' }).html('<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Mengunggah...</span>');
+
+			$.ajax({
+				url: '<?= site_url('layanan-mandiri/dokumen/unggah-ajax') ?>',
+				type: 'POST',
+				data: formData,
+				processData: false,
+				contentType: false,
+				dataType: 'json',
+				success: function(res) {
+					if (res && res.csrf_name && res.csrf_hash) {
+						$('#validasi input[name="' + res.csrf_name + '"]').val(res.csrf_hash);
+					}
+					if (res && res.status && res.data && res.data.id) {
+						var $opt = $('<option>', {
+							value: res.data.id,
+							text: res.data.nama,
+							selected: true
+						});
+						$select.append($opt).val(res.data.id).trigger('change');
+					} else {
+						$status.text((res && res.pesan) ? res.pesan : 'Gagal mengunggah dokumen.').show();
+					}
+				},
+				error: function(xhr) {
+					var res = xhr.responseJSON;
+					if (res && res.csrf_name && res.csrf_hash) {
+						$('#validasi input[name="' + res.csrf_name + '"]').val(res.csrf_hash);
+					}
+					$status.text((res && res.pesan) ? res.pesan : 'Gagal mengunggah dokumen. Pastikan format JPG, PNG, atau PDF.').show();
+				},
+				complete: function() {
+					$btn.css({ 'pointer-events': '', 'opacity': '' }).html('<i class="fa-solid fa-upload"></i> <span>Unggah</span>');
+					$input.val('');
+				}
+			});
 		});
 	});
 </script>
