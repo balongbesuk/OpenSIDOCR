@@ -2,6 +2,9 @@
 
 ## 2026-12-01
 
+### Pembersihan OCR KK (`app/Libraries/KkScanOcrParser.php`)
+- Chore & Privacy: menghapus seluruh kode Gemini API (`getGeminiApiKey()`, `parseViaGemini()`, dan pengecekan `has_gemini`) dari `app/Libraries/KkScanOcrParser.php` karena tidak digunakan dan agar pemrosesan foto KK penduduk 100% berjalan lokal via RapidOCR.
+
 ### Permohonan Surat & Aset Layanan Mandiri (`buat_surat.php`, `pilihan_syarat.php`, `template.php`)
 - Feat: menambahkan unggah dokumen syarat surat langsung tanpa pindah halaman via AJAX (`layanan-mandiri/dokumen/unggah-ajax` di `donjo-app/controllers/fmandiri/Dokumen.php`, `donjo-app/config/routes/mandiri.php`, `donjo-app/views/fmandiri/pilihan_syarat.php`, dan `donjo-app/views/fmandiri/buat_surat.php`) lengkap dengan validasi file & token CSRF.
 - Fix: mengaktifkan kembali kewajiban melengkapi seluruh syarat dokumen di client (`select[name^='syarat[']` di `buat_surat.php`) dan server (`donjo-app/controllers/fmandiri/Surat.php`), memperbaiki tinggi `<select>` syarat yang terpotong serta bug kutip tunggal di `pilihan_syarat.php`.
