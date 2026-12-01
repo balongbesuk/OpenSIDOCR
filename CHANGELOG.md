@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-01
+
+### Layanan Mandiri Dokumen (`/layanan-mandiri/dokumen`)
+- Fix: memperbaiki bug tampilan pagination DataTables (3 kotak kosong di samping tombol `Selanjutnya`) dan tinggi input `Cari:` di `donjo-app/views/fmandiri/template.php`.
+- Feat: menambahkan endpoint `Dokumen::lihat($id)` (`donjo-app/controllers/fmandiri/Dokumen.php`) serta tombol **Lihat Dokumen** (`fa-eye`, `target="_blank"`) di `donjo-app/views/fmandiri/dokumen/index.php`.
+- UI: mengganti popup konfirmasi hapus bawaan browser (`confirm()`) menjadi modal konfirmasi `#modal-hapus-dokumen` di `donjo-app/views/fmandiri/dokumen/index.php`.
+
 ## 2026-11-24
 
 ### Pendaftaran Kerjasama (`pendaftaran_kerjasama/form.php`)

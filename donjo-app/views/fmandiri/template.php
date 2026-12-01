@@ -199,14 +199,30 @@ if ($id_pend_login) {
 			display: flex;
 			justify-content: center;
 			flex-wrap: wrap;
-			gap: 4px;
 		}
 		@media (min-width: 640px) {
 			.dataTables_wrapper .dataTables_paginate {
 				justify-content: flex-end;
 			}
 		}
-		.dataTables_wrapper .dataTables_paginate .paginate_button {
+		.dataTables_wrapper .dataTables_paginate ul.pagination {
+			margin: 0 !important;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px;
+		}
+		.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button {
+			padding: 0 !important;
+			border: 0 !important;
+			background: transparent !important;
+			margin: 0 !important;
+		}
+		.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button > a {
+			float: none !important;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			margin: 0 !important;
 			padding: 0.35rem 0.65rem !important;
 			border-radius: 0.5rem !important;
 			border: 1px solid #e2e8f0 !important;
@@ -215,28 +231,36 @@ if ($id_pend_login) {
 			font-size: 0.8125rem !important;
 			font-weight: 600 !important;
 			min-width: 32px;
-			text-align: center;
+			line-height: 1.25 !important;
 		}
 		@media (min-width: 640px) {
-			.dataTables_wrapper .dataTables_paginate .paginate_button {
+			.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button > a {
 				padding: 0.5rem 0.875rem !important;
 				font-size: 0.875rem !important;
 				border-radius: 0.6rem !important;
 				min-width: 36px;
 			}
 		}
-		.dataTables_wrapper .dataTables_paginate .paginate_button.current,
-		.dataTables_wrapper .dataTables_paginate .paginate_button.active > a {
+		.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button.active > a,
+		.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button.active > a:hover,
+		.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button.active > a:focus {
 			background: #0284c7 !important;
 			color: #ffffff !important;
 			border-color: #0284c7 !important;
 		}
+		.dataTables_wrapper .dataTables_paginate ul.pagination > li.paginate_button.disabled > a {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
 		.dataTables_filter input {
 			border: 1px solid #cbd5e1 !important;
 			border-radius: 0.75rem !important;
-			padding: 9px 16px !important;
+			padding: 7px 14px !important;
+			height: auto !important;
+			line-height: 1.5 !important;
 			font-size: 0.925rem !important;
 			outline: none !important;
+			box-shadow: none !important;
 		}
 
 		/* Custom Scrollbar */

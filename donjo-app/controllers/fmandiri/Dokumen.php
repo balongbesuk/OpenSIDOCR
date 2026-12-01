@@ -122,16 +122,21 @@ class Dokumen extends Mandiri_Controller
         }
     }
 
-    public function unduh($id = '')
+    public function unduh($id = '', $tampil = false)
     {
         // Cegah IDOR: Pastikan dokumen milik penduduk yang login
         if ($berkas = $this->web_dokumen_model->get_nama_berkas($id, $this->is_login->id_pend)) {
             // Cegah Directory Traversal pada nama berkas
             $berkas = basename($berkas);
-            ambilBerkas($berkas, null, null, LOKASI_DOKUMEN);
+            ambilBerkas($berkas, null, null, LOKASI_DOKUMEN, $tampil);
         } else {
             redirect_with('error', 'Berkas dokumen tidak ditemukan atau Anda tidak memiliki akses.', $this->controller);
         }
+    }
+
+    public function lihat($id = '')
+    {
+        $this->unduh($id, true);
     }
 
     /**
