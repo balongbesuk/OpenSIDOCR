@@ -730,6 +730,14 @@ class Keluarga extends Admin_Controller
         $this->load->view('sid/kependudukan/ajax_import_scan_form', $data);
     }
 
+    public function ajax_check_ocr_update()
+    {
+        $this->redirect_hak_akses('u');
+
+        $result = \App\Libraries\KkScanOcrParser::checkPypiUpdates();
+        echo json_encode($result);
+    }
+
     public function ajax_install_ocr()
     {
         $this->redirect_hak_akses('u');

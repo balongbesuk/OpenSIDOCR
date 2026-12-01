@@ -2,6 +2,10 @@
 
 ## 2026-12-01
 
+### Modal OCR KK (`KkScanOcrParser.php`, `Keluarga.php`, `ajax_import_scan_form.php`)
+- Feat: menambahkan tampilan versi terpasang (`rapidocr`, `onnxruntime`, `opencv-python-headless`) pada Diagnostik Hosting serta tombol **Cek Update** on-demand ke PyPI (`Keluarga::ajax_check_ocr_update()` & `KkScanOcrParser::checkPypiUpdates()`) lengkap dengan fallback `urllib.request` Python jika cURL lokal tidak memiliki CA bundle.
+- UI: memisahkan tombol **Reinstall** (saat `$is_latest` sudah terpenuhi) dan **Update** (saat `$is_available` aktif namun dependensi belum lengkap/terbaru) di `donjo-app/views/sid/kependudukan/ajax_import_scan_form.php`.
+
 ### Pembersihan OCR KK (`app/Libraries/KkScanOcrParser.php`)
 - Chore & Privacy: menghapus seluruh kode Gemini API (`getGeminiApiKey()`, `parseViaGemini()`, dan pengecekan `has_gemini`) dari `app/Libraries/KkScanOcrParser.php` karena tidak digunakan dan agar pemrosesan foto KK penduduk 100% berjalan lokal via RapidOCR.
 

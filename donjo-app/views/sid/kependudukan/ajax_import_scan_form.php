@@ -8,6 +8,7 @@ $python_ver   = $info['python_version'] ?? 'Tidak Terdeteksi';
 $has_new      = ! empty($info['has_new']);
 $has_onnx     = ! empty($info['has_onnx']);
 $has_opencv   = ! empty($info['has_opencv']);
+$versions     = $info['versions'] ?? [];
 $missing      = $info['missing_packages'] ?? [];
 $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_opencv;
 ?>
@@ -36,9 +37,18 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 			<div class="col-sm-5 text-right">
 				<?php if ($has_exec && $has_python): ?>
 					<?php if ($is_available): ?>
-						<button type="button" class="btn btn-xs btn-default" onclick="doInstallOcr(true)" title="Install ulang atau perbarui paket dependensi OCR">
-							<i class="fa fa-refresh text-primary"></i> Reinstall / Update
+						<button type="button" id="btn_check_ocr_update" class="btn btn-xs btn-default" onclick="doCheckOcrUpdate()" title="Cek pembaruan versi terbaru RapidOCR, ONNX Runtime, dan OpenCV dari PyPI">
+							<i class="fa fa-cloud-download text-info"></i> Cek Update
 						</button>
+						<?php if ($is_latest): ?>
+							<button type="button" class="btn btn-xs btn-default" onclick="doInstallOcr(true)" title="Install ulang paket dependensi OCR">
+								<i class="fa fa-refresh text-primary"></i> Reinstall
+							</button>
+						<?php else: ?>
+							<button type="button" class="btn btn-xs btn-warning" onclick="doInstallOcr(true)" title="Perbarui paket dependensi OCR ke versi terbaru">
+								<i class="fa fa-arrow-up"></i> Update
+							</button>
+						<?php endif; ?>
 						<button type="button" class="btn btn-xs btn-default text-danger" onclick="doUninstallOcr()" title="Hapus modul OCR dari hosting jika ingin menghemat penyimpanan">
 							<i class="fa fa-trash"></i> Uninstall
 						</button>
@@ -61,10 +71,11 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 			<strong><i class="fa fa-server"></i> Diagnostik Hosting:</strong>
 			PHP <code>exec()</code>: <?= $has_exec ? '<span class="text-success font-weight-bold">Aktif ✅</span>' : '<span class="text-danger font-weight-bold">Nonaktif ⛔</span>' ?> |
 			Python: <?= $has_python ? '<span class="text-success font-weight-bold">' . htmlspecialchars($python_ver) . ' ✅</span>' : '<span class="text-danger font-weight-bold">Tidak Ditemukan ⛔</span>' ?> |
-			ONNX Runtime: <?= $has_onnx ? '<span class="text-success font-weight-bold">Ada ✅</span>' : '<span class="text-danger font-weight-bold">Belum ❌</span>' ?> |
-			RapidOCR: <?= $has_new ? '<span class="text-success font-weight-bold">Ada ✅</span>' : '<span class="text-danger font-weight-bold">Belum ❌</span>' ?> |
-			OpenCV: <?= $has_opencv ? '<span class="text-success font-weight-bold">Ada ✅</span>' : '<span class="text-danger font-weight-bold">Belum ❌</span>' ?>
+			ONNX Runtime: <?= $has_onnx ? '<span class="text-success font-weight-bold">Ada' . (! empty($versions['onnxruntime']) ? ' v' . htmlspecialchars($versions['onnxruntime']) : '') . ' ✅</span>' : '<span class="text-danger font-weight-bold">Belum ❌</span>' ?> |
+			RapidOCR: <?= $has_new ? '<span class="text-success font-weight-bold">Ada' . (! empty($versions['rapidocr']) ? ' v' . htmlspecialchars($versions['rapidocr']) : '') . ' ✅</span>' : '<span class="text-danger font-weight-bold">Belum ❌</span>' ?> |
+			OpenCV: <?= $has_opencv ? '<span class="text-success font-weight-bold">Ada' . (! empty($versions['opencv-python-headless']) ? ' v' . htmlspecialchars($versions['opencv-python-headless']) : '') . ' ✅</span>' : '<span class="text-danger font-weight-bold">Belum ❌</span>' ?>
 		</div>
+		<div id="ocr_update_result" style="display:none; margin-top: 8px; padding: 8px 10px; background: rgba(255,255,255,0.9); color: #1e293b; border-radius: 4px; font-size: 12px;"></div>
 	</div>
 
 	<?php if (! $has_exec): ?>
@@ -103,6 +114,46 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 	</div>
 
 	<script>
+	function doCheckOcrUpdate() {
+		var $btn = $('#btn_check_ocr_update');
+		var $box = $('#ocr_update_result');
+		$btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Mengecek...');
+		$box.hide().empty();
+
+		$.ajax({
+			url: '<?= site_url('keluarga/ajax_check_ocr_update') ?>',
+			type: 'POST',
+			dataType: 'json',
+			success: function(res) {
+				if (!res || !res.packages) {
+					$box.html('<span class="text-danger">Gagal memeriksa versi terbaru dari PyPI.</span>').show();
+					return;
+				}
+				var rows = $.map(res.packages, function(p) {
+					var cur = p.installed ? 'v' + p.installed : 'Belum terpasang';
+					var lat = p.latest ? 'v' + p.latest : (p.error ? 'Gagal cek (' + p.error + ')' : '-');
+					var badge = !p.latest
+						? '<span class="label label-danger">Gagal Cek</span>'
+						: (p.outdated
+							? '<span class="label label-warning">Ada Update</span>'
+							: '<span class="label label-success">Terbaru</span>');
+					return '<div><code>' + p.name + '</code>: Terpasang <strong>' + cur + '</strong> &rarr; Terbaru <strong>' + lat + '</strong> ' + badge + '</div>';
+				}).join('');
+
+				if (res.has_update) {
+					rows += '<div style="margin-top:6px;"><button type="button" class="btn btn-xs btn-warning" onclick="doInstallOcr(true)"><i class="fa fa-arrow-up"></i> Update Semua Paket Sekarang</button></div>';
+				}
+				$box.html(rows).show();
+			},
+			error: function(xhr, status, error) {
+				$box.html('<span class="text-danger">Gagal menghubungi server untuk cek update: ' + error + '</span>').show();
+			},
+			complete: function() {
+				$btn.prop('disabled', false).html('<i class="fa fa-cloud-download text-info"></i> Cek Update');
+			}
+		});
+	}
+
 	function doInstallOcr(isReinstall) {
 		var confirmMsg = isReinstall 
 			? 'Apakah Anda ingin meng-install ulang / memperbarui RapidOCR, ONNX Runtime, dan OpenCV di server sekarang?' 

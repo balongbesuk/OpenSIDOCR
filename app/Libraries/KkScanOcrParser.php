@@ -108,6 +108,11 @@ class KkScanOcrParser
         $hasOnnx     = false;
         $hasOpencv   = false;
         $engineWorks = false;
+        $versions    = [
+            'rapidocr'               => '',
+            'onnxruntime'            => '',
+            'opencv-python-headless' => '',
+        ];
 
         if ($hasPython && $hasExec) {
             $userHome = self::getUserHomeDir();
@@ -201,7 +206,20 @@ try:
 except Exception:
     pass
 
-print(f"{r},{o},{ort},{c},{works}")
+try:
+    import importlib.metadata as importlib_metadata
+except Exception:
+    importlib_metadata = None
+
+def get_ver(pkg):
+    if not importlib_metadata:
+        return ''
+    try:
+        return importlib_metadata.version(pkg)
+    except Exception:
+        return ''
+
+print(f"{r},{o},{ort},{c},{works}|{get_ver('rapidocr')}|{get_ver('onnxruntime')}|{get_ver('opencv-python-headless') or get_ver('opencv-python')}")
 PYTHON;
 
             $scriptCheckPath = sys_get_temp_dir() . '/ocr_check_' . md5(uniqid((string) mt_rand(), true)) . '.py';
@@ -213,14 +231,20 @@ PYTHON;
             @exec($cmd, $out, $code);
             @unlink($scriptCheckPath);
 
-            $last  = trim(end($out) ?: '');
-            $parts = explode(',', $last);
+            $last   = trim(end($out) ?: '');
+            $chunks = explode('|', $last);
+            $parts  = explode(',', $chunks[0] ?? '');
             if (count($parts) === 5) {
                 $hasNew      = ($parts[0] === '1');
                 $hasOld      = ($parts[1] === '1');
                 $hasOnnx     = ($parts[2] === '1');
                 $hasOpencv   = ($parts[3] === '1');
                 $engineWorks = ($parts[4] === '1');
+            }
+            if (count($chunks) >= 4) {
+                $versions['rapidocr']               = trim($chunks[1]);
+                $versions['onnxruntime']            = trim($chunks[2]);
+                $versions['opencv-python-headless'] = trim($chunks[3]);
             }
         }
 
@@ -253,7 +277,75 @@ PYTHON;
             'has_opencv'       => $hasOpencv,
             'engine_works'     => $engineWorks,
             'is_latest'        => ($hasNew && $hasOnnx && $hasOpencv && $engineWorks),
+            'versions'         => $versions,
             'missing_packages' => $missingPackages,
+        ];
+    }
+
+    /**
+     * Cek versi terbaru paket OCR di PyPI dibandingkan dengan yang terpasang di server.
+     */
+    public static function checkPypiUpdates(): array
+    {
+        $info      = self::getEngineInfo();
+        $installed = $info['versions'] ?? [];
+        $packages  = ['rapidocr', 'onnxruntime', 'opencv-python-headless'];
+        $results   = [];
+        $hasUpdate = false;
+
+        foreach ($packages as $pkg) {
+            $curVer = $installed[$pkg] ?? '';
+            $latest = '';
+            $error  = '';
+            $url    = "https://pypi.org/pypi/{$pkg}/json";
+
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'OpenSIDOCR/1.0');
+            $raw  = curl_exec($ch);
+            $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $err  = curl_error($ch);
+            curl_close($ch);
+
+            // Fallback ke Python urllib (memakai CA store OS / certifi saat php.ini Windows belum punya curl.cainfo)
+            if (($code !== 200 || empty($raw)) && ! empty($info['has_python']) && ! empty($info['has_exec'])) {
+                $pyBin  = $info['python_binary'] ?: 'python3';
+                $pyCode = 'import urllib.request,json; r=urllib.request.urlopen(' . json_encode($url) . ',timeout=5); print(json.loads(r.read().decode())["info"]["version"])';
+                $pyOut  = [];
+                $pyExit = 1;
+                @exec($pyBin . ' -c ' . escapeshellarg($pyCode) . ' 2>&1', $pyOut, $pyExit);
+                if ($pyExit === 0 && ! empty($pyOut)) {
+                    $latest = trim((string) end($pyOut));
+                    $err    = '';
+                }
+            } elseif ($code === 200 && ! empty($raw)) {
+                $json   = json_decode($raw, true);
+                $latest = trim((string) ($json['info']['version'] ?? ''));
+            }
+
+            if ($latest === '') {
+                $error = $err ?: "HTTP {$code}";
+            }
+
+            $outdated = ($curVer === '') || ($latest !== '' && version_compare($curVer, $latest, '<'));
+            if ($outdated) {
+                $hasUpdate = true;
+            }
+
+            $results[] = [
+                'name'      => $pkg,
+                'installed' => $curVer,
+                'latest'    => $latest,
+                'outdated'  => $outdated,
+                'error'     => $error,
+            ];
+        }
+
+        return [
+            'status'     => true,
+            'has_update' => $hasUpdate,
+            'packages'   => $results,
         ];
     }
 
