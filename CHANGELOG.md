@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-07
+
+### Lengkapi Alamat Excel Dinas (`/penduduk`)
+- Feat: menambahkan fitur read-only **Lengkapi Alamat Excel (RT/RW)** di dropdown **Impor / Ekspor** halaman `/penduduk` (`donjo-app/views/sid/kependudukan/penduduk.php`, `ajax_sinkron_alamat_excel.php`, dan `donjo-app/controllers/Penduduk.php`) untuk mencocokkan Excel `.xlsx` dinas (berdasarkan `NIK` & opsional `NO.KK`) ke database OpenSID tanpa menyimpan data/mengubah database, lengkap dengan contoh format `.xlsx`, kolom **DUSUN**, **RW**, **RT**, serta **KETERANGAN** (`Aktif (Cocok)`, `Meninggal`, `Pindah`, `Hilang`, `No. KK sementara/berbeda`, atau fallback alamat dari No. KK).
+
 ## 2026-12-01
 
 ### Modal OCR KK (`KkScanOcrParser.php`, `Keluarga.php`, `ajax_import_scan_form.php`)

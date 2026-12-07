@@ -93,6 +93,9 @@
 								<?php endif ?>
 								<li>
 									<a href="<?= route('penduduk.ekspor') ?>" target="_blank" class="btn btn-social btn-flat btn-block btn-sm" title="Ekspor Penduduk"><i class="fa fa-download"></i> Ekspor Penduduk</a>
+								</li>
+								<li>
+									<a href="<?= site_url('penduduk/dialog_sinkron_alamat_excel') ?>" class="btn btn-social btn-flat btn-block btn-sm" title="Lengkapi Dusun, RW, RT dari Excel Dinas" data-remote="false" data-toggle="modal" data-target="#modalBox" data-title="Lengkapi Alamat Excel Dinas (Read-Only)"><i class="fa fa-map-marker"></i> Lengkapi Alamat Excel (RT/RW)</a>
 								</li>
 							</ul>
 						</div>

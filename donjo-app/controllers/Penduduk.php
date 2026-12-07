@@ -42,6 +42,7 @@ use App\Models\Dokumen;
 use App\Models\Penduduk as PendudukModel;
 use App\Models\SyaratSurat;
 use App\Models\UserGrup;
+use OpenSpout\Reader\Common\Creator\ReaderEntityFactory;
 use OpenSpout\Writer\Common\Creator\WriterEntityFactory;
 
 class Penduduk extends Admin_Controller
@@ -1155,5 +1156,221 @@ class Penduduk extends Admin_Controller
         }
 
         redirect("penduduk/form/1/0/{$penduduk->id}");
+    }
+
+    public function dialog_sinkron_alamat_excel()
+    {
+        $this->redirect_hak_akses('r');
+        $this->load->view('sid/kependudukan/ajax_sinkron_alamat_excel');
+    }
+
+    public function contoh_sinkron_alamat_excel()
+    {
+        $this->redirect_hak_akses('r');
+
+        $writer = WriterEntityFactory::createXLSXWriter();
+        $writer->openToBrowser('contoh_format_alamat_dinas.xlsx');
+        $writer->addRow(WriterEntityFactory::createRowFromArray(['NO. URUT', 'NAMA', 'NIK', 'NO.KK']));
+        $writer->addRow(WriterEntityFactory::createRowFromArray([1, 'CONTOH WARGA A', '3517081305460001', '3517081201065093']));
+        $writer->addRow(WriterEntityFactory::createRowFromArray([2, 'CONTOH WARGA B', '3517101006730002', '3517082901150002']));
+        $writer->close();
+    }
+
+    public function proses_sinkron_alamat_excel()
+    {
+        $this->redirect_hak_akses('r');
+
+        if (empty($_FILES['berkas_excel']['tmp_name']) || ! is_uploaded_file($_FILES['berkas_excel']['tmp_name'])) {
+            $this->session->set_flashdata('notif', 'Silakan pilih berkas Excel (.xlsx) terlebih dahulu.');
+            redirect('penduduk');
+        }
+
+        $ext = strtolower(pathinfo((string) ($_FILES['berkas_excel']['name'] ?? ''), PATHINFO_EXTENSION));
+        if ($ext !== 'xlsx') {
+            $this->session->set_flashdata('notif', 'Format berkas harus .xlsx.');
+            redirect('penduduk');
+        }
+
+        $tmpFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sync_alamat_' . uniqid('', true) . '.xlsx';
+        if (! @move_uploaded_file($_FILES['berkas_excel']['tmp_name'], $tmpFile)) {
+            $this->session->set_flashdata('notif', 'Gagal membaca berkas sementara di server.');
+            redirect('penduduk');
+        }
+
+        try {
+            $rows = $this->bacaBarisExcel($tmpFile);
+        } catch (\Throwable $e) {
+            @unlink($tmpFile);
+            log_message('error', $e->getMessage());
+            $this->session->set_flashdata('notif', 'Berkas Excel tidak dapat dibaca: ' . $e->getMessage());
+            redirect('penduduk');
+        }
+        @unlink($tmpFile);
+
+        if (count($rows) < 1) {
+            $this->session->set_flashdata('notif', 'Berkas Excel kosong.');
+            redirect('penduduk');
+        }
+
+        $headers = array_map(static function ($val) {
+            return trim((string) $val);
+        }, $rows[0]);
+
+        $nikCol = null;
+        $kkCol  = null;
+        foreach ($headers as $idx => $name) {
+            $norm = strtoupper(preg_replace('/[\s._-]+/', '', $name));
+            if ($nikCol === null && $norm === 'NIK') {
+                $nikCol = $idx;
+            }
+            if ($kkCol === null && in_array($norm, ['NOKK', 'NKK', 'KK'], true)) {
+                $kkCol = $idx;
+            }
+        }
+
+        if ($nikCol === null) {
+            $this->session->set_flashdata('notif', 'Kolom header "NIK" tidak ditemukan pada baris pertama Excel.');
+            redirect('penduduk');
+        }
+
+        $dataRows       = array_slice($rows, 1);
+        [$byNik, $byKk] = $this->lookupAlamatPenduduk($dataRows, $nikCol, $kkCol);
+
+        $writer = WriterEntityFactory::createXLSXWriter();
+        $writer->openToBrowser('hasil_sinkron_alamat_' . date('Ymd_His') . '.xlsx');
+        $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($headers, ['DUSUN', 'RW', 'RT', 'KETERANGAN'])));
+
+        $colCount = count($headers);
+        foreach ($dataRows as $row) {
+            $padded  = array_pad(array_slice($row, 0, $colCount), $colCount, '');
+            $nik     = preg_replace('/\D/', '', (string) ($padded[$nikCol] ?? ''));
+            $excelKk = $kkCol !== null ? preg_replace('/\D/', '', (string) ($padded[$kkCol] ?? '')) : '';
+
+            $p  = ($nik !== '' && isset($byNik[$nik])) ? $byNik[$nik] : null;
+            $kk = ($p === null && $excelKk !== '' && isset($byKk[$excelKk])) ? $byKk[$excelKk] : null;
+
+            $dusun = $p['dusun'] ?? ($kk['dusun'] ?? '');
+            $rw    = $p['rw'] ?? ($kk['rw'] ?? '');
+            $rt    = $p['rt'] ?? ($kk['rt'] ?? '');
+            $ket   = $this->susunKeteranganSinkron($p, $kk, $nik, $excelKk, $kkCol !== null);
+
+            $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($padded, [$dusun, $rw, $rt, $ket])));
+        }
+
+        $writer->close();
+    }
+
+    private function bacaBarisExcel(string $path): array
+    {
+        $reader = ReaderEntityFactory::createXLSXReader();
+        $reader->open($path);
+        $rows = [];
+
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $cells    = $row->toArray();
+                $nonEmpty = array_filter($cells, static function ($v) {
+                    return trim((string) $v) !== '';
+                });
+                if (! empty($nonEmpty)) {
+                    $rows[] = $cells;
+                }
+            }
+            break;
+        }
+        $reader->close();
+
+        return $rows;
+    }
+
+    private function lookupAlamatPenduduk(array $dataRows, int $nikCol, ?int $kkCol): array
+    {
+        $nikList = [];
+        $kkList  = [];
+        foreach ($dataRows as $row) {
+            $nik = preg_replace('/\D/', '', (string) ($row[$nikCol] ?? ''));
+            if ($nik !== '') {
+                $nikList[$nik] = true;
+            }
+            if ($kkCol !== null) {
+                $kk = preg_replace('/\D/', '', (string) ($row[$kkCol] ?? ''));
+                if (strlen($kk) === 16 && strpos($kk, '0000') !== 0) {
+                    $kkList[$kk] = true;
+                }
+            }
+        }
+
+        $configId = identitas('id');
+        $byNik    = [];
+        foreach (array_chunk(array_keys($nikList), 500) as $chunk) {
+            $rows = $this->db
+                ->select('p.nik, p.status_dasar, k.no_kk, c.dusun, c.rw, c.rt')
+                ->from('tweb_penduduk p')
+                ->join('tweb_keluarga k', 'p.id_kk = k.id', 'left')
+                ->join('tweb_wil_clusterdesa c', 'COALESCE(p.id_cluster, k.id_cluster) = c.id', 'left')
+                ->where('p.config_id', $configId)
+                ->where_in('p.nik', $chunk)
+                ->get()
+                ->result_array();
+            foreach ($rows as $r) {
+                $byNik[$r['nik']] = $r;
+            }
+        }
+
+        $byKk = [];
+        foreach (array_chunk(array_keys($kkList), 500) as $chunk) {
+            $rows = $this->db
+                ->select('k.no_kk, c.dusun, c.rw, c.rt')
+                ->from('tweb_keluarga k')
+                ->join('tweb_wil_clusterdesa c', 'k.id_cluster = c.id', 'left')
+                ->where('k.config_id', $configId)
+                ->where_in('k.no_kk', $chunk)
+                ->get()
+                ->result_array();
+            foreach ($rows as $r) {
+                $byKk[$r['no_kk']] = $r;
+            }
+        }
+
+        return [$byNik, $byKk];
+    }
+
+    private function susunKeteranganSinkron(?array $p, ?array $kk, string $nik, string $excelKk, bool $hasKkCol): string
+    {
+        if ($nik === '') {
+            return 'NIK kosong';
+        }
+
+        if ($p === null) {
+            if ($kk !== null) {
+                return "NIK tidak ditemukan di OpenSID; alamat diambil dari No. KK ({$excelKk})";
+            }
+
+            return ($hasKkCol && $excelKk === '')
+                ? 'NIK tidak ditemukan di OpenSID; No. KK kosong'
+                : 'NIK tidak ditemukan di OpenSID';
+        }
+
+        $statusMap = [
+            1 => 'Aktif',
+            2 => 'Meninggal',
+            3 => 'Pindah',
+            4 => 'Hilang',
+            6 => 'Pergi',
+        ];
+        $statusDasar = (int) ($p['status_dasar'] ?? 0);
+        $statusText  = $statusMap[$statusDasar] ?? "Status Dasar ({$statusDasar})";
+        $notes       = [$statusText];
+
+        if ($hasKkCol) {
+            $dbKk = (string) ($p['no_kk'] ?? '');
+            if ($excelKk === '' || strlen($excelKk) !== 16 || strpos($excelKk, '0000') === 0) {
+                $notes[] = 'No. KK Excel sementara/tidak lengkap (OpenSID: ' . ($dbKk ?: '-') . ')';
+            } elseif ($dbKk !== '' && $excelKk !== $dbKk) {
+                $notes[] = "No. KK berbeda/baru (Excel: {$excelKk}, OpenSID: {$dbKk})";
+            }
+        }
+
+        return ($statusDasar === 1 && count($notes) === 1) ? 'Aktif (Cocok)' : implode('; ', $notes);
     }
 }
