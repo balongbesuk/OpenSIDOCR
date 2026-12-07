@@ -2,6 +2,9 @@
 
 ## 2026-12-07
 
+### Pilihan Kumpulan KK (`/keluarga`)
+- Fix: memperbaiki pencarian massal **Pilihan Kumpulan KK** di `Keluarga_model::kumpulan_kk_sql()` (`donjo-app/models/Keluarga_model.php`) dengan mengirimkan array No. KK ke `where_in('u.no_kk', $kumpulan_kk_arr)` (sebelumnya string koma sehingga gagal saat >1 No. KK), mendukung pemisah baris baru/spasi dari Excel, serta menambahkan token CSRF di `donjo-app/views/sid/kependudukan/ajax_search_kumpulan_kk.php`.
+
 ### Lengkapi Alamat Excel Dinas (`/penduduk`)
 - Feat: menambahkan fitur read-only **Lengkapi Alamat Excel (RT/RW)** di dropdown **Impor / Ekspor** halaman `/penduduk` (`donjo-app/views/sid/kependudukan/penduduk.php`, `ajax_sinkron_alamat_excel.php`, dan `donjo-app/controllers/Penduduk.php`) untuk mencocokkan Excel `.xlsx` dinas (berdasarkan `NIK` & opsional `NO.KK`) ke database OpenSID tanpa menyimpan data/mengubah database, lengkap dengan contoh format `.xlsx`, kolom **DUSUN**, **RW**, **RT**, serta **KETERANGAN** (`Aktif (Cocok)`, `Meninggal`, `Pindah`, `Hilang`, `No. KK sementara/berbeda`, atau fallback alamat dari No. KK).
 
