@@ -88,6 +88,10 @@ class Modul_model extends MY_Model
             if ($this->ada_sub_modul($data[$i]['id'])) {
                 $data[$i]['modul']    = str_replace('[Pemerintah Desa]', ucwords(setting('sebutan_pemerintah_desa')), SebutanDesa($data[$i]['modul']));
                 $data[$i]['submodul'] = $this->list_sub_modul_aktif($data[$i]['id']);
+                if (empty($data[$i]['submodul']) && empty($data[$i]['url'])) {
+                    // Fallback jika grup hanya diberi akses sub-halaman (hidden = 2), mis. Buku Rekapitulasi tanpa Administrasi Penduduk
+                    $data[$i]['submodul'] = $this->list_sub_modul_aktif($data[$i]['id'], true);
+                }
                 // Kelompok submenu yg kosong tidak dimasukkan, kecuali punya url yg boleh diakses
                 if (! empty($data[$i]['submodul']) || (! empty($data[$i]['url']) && $this->user_model->hak_akses($_SESSION['grup'], $data[$i]['url'], 'b', false, $data[$i]['id']))) {
                     $aktif[] = $data[$i];
@@ -116,10 +120,10 @@ class Modul_model extends MY_Model
         return $jml > 0;
     }
 
-    private function list_sub_modul_aktif($modul_id)
+    private function list_sub_modul_aktif($modul_id, $semua = false)
     {
         $this->db->where('aktif', 1);
-        $data  = $this->list_sub_modul($modul_id);
+        $data  = $this->list_sub_modul($modul_id, $semua);
         $aktif = [];
 
         foreach ($data as $sub_modul) {
@@ -133,7 +137,7 @@ class Modul_model extends MY_Model
     }
 
     // Menampilkan tabel sub modul
-    public function list_sub_modul($modul_id)
+    public function list_sub_modul($modul_id, $semua = false)
     {
         // jangan aktifkan jika demo dan di domain whitelist
         if (config_item('demo_mode') && in_array(get_domain(APP_URL), WEBSITE_DEMO)) {
@@ -143,9 +147,12 @@ class Modul_model extends MY_Model
             ]);
         }
 
+        if (! $semua) {
+            $this->db->where('hidden <>', 2);
+        }
+
         $data = $this->config_id()
             ->where('parent', $modul_id)
-            ->where('hidden <>', 2)
             ->order_by('urut')
             ->get('setting_modul')
             ->result_array();
