@@ -371,6 +371,10 @@ class Admin_Controller extends MY_Controller
         }
 
         $this->grup = $this->user_model->sesi_grup($this->session->sesi);
+        if ($this->grup && (string) $this->session->grup !== (string) $this->grup) {
+            $this->session->grup = $this->grup;
+            $this->cache->file->delete("{$this->session->user}_cache_modul");
+        }
         $this->load->model('modul_model');
         if (! $this->modul_model->modul_aktif($this->controller)) {
             session_error('Fitur ini tidak aktif');

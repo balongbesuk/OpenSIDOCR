@@ -352,19 +352,14 @@ class Grup_model extends MY_Model
      */
     public function modul_awal($grup)
     {
-        if (! $this->session->hak_akses_url) {
-            $this->session->hak_akses_url = $this->get_hak_akses($grup);
-        }
-
-        $modul = array_keys($this->session->hak_akses_url);
+        $modul = array_keys(array_filter($this->get_hak_akses($grup), static fn ($a) => ! empty($a['b'])));
         if (in_array('home_sid', $modul)) {
             return 'home_sid';
         }
 
         if (empty($modul)) {
-            unset($this->session->hak_akses_url);
             $this->cache->hapus_cache_untuk_semua('_cache_modul');
-        unset($_SESSION['hak_akses_url'], $_SESSION['hak_akses']);
+            unset($_SESSION['hak_akses_url'], $_SESSION['hak_akses']);
 
             redirect('siteman/logout');
         }
@@ -385,12 +380,11 @@ class Grup_model extends MY_Model
     */
     public function ada_akses_url($grup, $url_modul = '', $akses = '')
     {
-        if (! $this->session->hak_akses_url) {
-            $hak_akses                    = $this->get_hak_akses($grup);
-            $this->session->hak_akses_url = $hak_akses;
-        }
+        static $cache = [];
 
-        return $this->session->hak_akses_url[$url_modul][$akses];
+        $cache[$grup] ??= $this->get_hak_akses($grup);
+
+        return $cache[$grup][$url_modul][$akses] ?? false;
     }
 
     /*
@@ -399,12 +393,12 @@ class Grup_model extends MY_Model
      */
     public function ada_akses($grup, $controller, $akses)
     {
-        if (! $this->session->hak_akses) {
+        static $cache = [];
+
+        if (! isset($cache[$grup])) {
             $hak_akses = $this->get_hak_akses($grup);
 
-            // Simpan akses controller di session, karena hak akses adalah menurut controller dan
-            // belum berdasarkan masing2 aksi. Gunakan hak akses tertinggi per controller.
-            // $hak_akses sudah terurut hak akses tertinggi duluan
+            // Gunakan hak akses tertinggi per controller ($hak_akses sudah terurut akses DESC).
             $akses_controller = [];
 
             foreach ($hak_akses as $url => $akses_url) {
@@ -415,9 +409,9 @@ class Grup_model extends MY_Model
                 $akses_controller[$controller_url] = $akses_url;
             }
 
-            $this->session->hak_akses = $akses_controller;
+            $cache[$grup] = $akses_controller;
         }
 
-        return $this->session->hak_akses[$controller][$akses];
+        return $cache[$grup][$controller][$akses] ?? false;
     }
 }
