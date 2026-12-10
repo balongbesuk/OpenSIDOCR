@@ -160,6 +160,7 @@ class Grup_model extends MY_Model
         }
         $outp = $this->db->insert_batch('grup_akses', $data);
         $this->cache->hapus_cache_untuk_semua('_cache_modul');
+        unset($_SESSION['hak_akses_url'], $_SESSION['hak_akses']);
 
         return $outp;
     }
@@ -225,6 +226,7 @@ class Grup_model extends MY_Model
             ->delete($this->table);
 
         $this->cache->hapus_cache_untuk_semua('_cache_modul');
+        unset($_SESSION['hak_akses_url'], $_SESSION['hak_akses']);
 
         status_sukses($outp);
     }
@@ -321,7 +323,7 @@ class Grup_model extends MY_Model
     {
         $hak_akses = $this->config_id('a')
             ->select('if (m.url <> "", m.url, concat("Menu ", m.modul)) as url, a.akses')
-            ->select('if(a.akses & 1 = 1 or m.parent = 0, 1, 0) as "b"')
+            ->select('if(a.akses & 1 = 1 or (m.parent = 0 and m.url = ""), 1, 0) as "b"')
             ->select('if(a.akses & 2 = 2, 1, 0) as "u"')
             ->select('if(a.akses & 4 = 4, 1, 0) as "h"')
             ->from('grup_akses a')
@@ -362,6 +364,7 @@ class Grup_model extends MY_Model
         if (empty($modul)) {
             unset($this->session->hak_akses_url);
             $this->cache->hapus_cache_untuk_semua('_cache_modul');
+        unset($_SESSION['hak_akses_url'], $_SESSION['hak_akses']);
 
             redirect('siteman/logout');
         }

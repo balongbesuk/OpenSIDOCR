@@ -81,14 +81,14 @@ class Modul_model extends MY_Model
 
         for ($i = 0; $i < count($data); $i++) {
             // Modul Pengaturan hanya untuk Administrator
-            if ($_SESSION['grup'] != 1 && ($data[$i]['id'] == 11 || ($data[$i]['slug'] ?? '') == 'pengaturan')) {
+            if ($_SESSION['grup'] != \App\Models\UserGrup::getGrupId(\App\Models\UserGrup::ADMINISTRATOR) && ($data[$i]['id'] == 11 || ($data[$i]['slug'] ?? '') == 'pengaturan')) {
                 continue;
             }
 
             if ($this->ada_sub_modul($data[$i]['id'])) {
                 $data[$i]['modul']    = str_replace('[Pemerintah Desa]', ucwords(setting('sebutan_pemerintah_desa')), SebutanDesa($data[$i]['modul']));
                 $data[$i]['submodul'] = $this->list_sub_modul_aktif($data[$i]['id']);
-                // Kelompok submenu yg kosong tidak dimasukkan
+                // Kelompok submenu yg kosong tidak dimasukkan, kecuali punya url yg boleh diakses
                 if (! empty($data[$i]['submodul']) || (! empty($data[$i]['url']) && $this->user_model->hak_akses($_SESSION['grup'], $data[$i]['url'], 'b', false, $data[$i]['id']))) {
                     $aktif[] = $data[$i];
                 }
