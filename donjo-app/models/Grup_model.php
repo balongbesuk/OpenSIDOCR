@@ -186,6 +186,20 @@ class Grup_model extends MY_Model
         status_sukses($outp);
     }
 
+    // Hak akses menurut id modul (sama seperti centang di form grup), bukan menurut url yang bisa kembar antar modul.
+    public function ada_akses_modul($grup, $id_modul, $akses = 'b')
+    {
+        static $cache = [];
+
+        $cache[$grup] ??= array_column(
+            $this->config_id()->select('id_modul, akses')->where('id_grup', $grup)->get('grup_akses')->result_array(),
+            'akses',
+            'id_modul'
+        );
+
+        return (bool) ((int) ($cache[$grup][$id_modul] ?? 0) & ['b' => 1, 'u' => 2, 'h' => 4][$akses]);
+    }
+
     public function get_grup($id)
     {
         return $this->config_id()->where('id', $id)->get($this->table)->row_array();
@@ -317,12 +331,17 @@ class Grup_model extends MY_Model
             ->get()
             ->result_array();
 
-        // Hilangkan kolom modul
-        $akses_saja = $hak_akses;
-        delete_col($akses_saja, 0);
+        // Simpan per url dengan mempertahankan hak akses tertinggi (urutan pertama dari akses DESC)
+        $hasil = [];
+        foreach ($hak_akses as $row) {
+            $url = $row['url'];
+            if (! isset($hasil[$url])) {
+                unset($row['url']);
+                $hasil[$url] = $row;
+            }
+        }
 
-        // Buat array dengan key modul
-        return array_combine(array_column($hak_akses, 'url'), $akses_saja);
+        return $hasil;
     }
 
     /*

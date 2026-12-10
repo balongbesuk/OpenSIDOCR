@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-10
+
+### Hak Akses & Menu Pengaturan Grup (`/grup`)
+- Fix: memperbaiki ketidaksesuaian centang hak akses di **Pengaturan > Pengguna > Pengaturan Grup > Ubah** dengan menu sidebar & akses controller (`donjo-app/models/Grup_model.php`, `donjo-app/models/Modul_model.php`, `donjo-app/models/User_model.php`, `donjo-app/views/grup/form.php`):
+  - Menambahkan `Grup_model::ada_akses_modul()` berbasis `id_modul` dan meneruskannya dari `Modul_model::list_aktif()` / `list_sub_modul_aktif()` lewat `User_model::hak_akses()` agar menu induk ber-URL sendiri (seperti `Bantuan`) tidak tampil saat tidak dicentang dan modul ber-URL kembar tidak saling menimpa.
+  - Memperbaiki `Grup_model::get_hak_akses()` agar mempertahankan hak akses tertinggi (`akses DESC` pertama) alih-alih tertimpa `array_combine()` oleh `akses = 0` pada URL kembar.
+  - Memperbaiki JS di `donjo-app/views/grup/form.php` agar saat submodul memiliki centang `akses_baca`/`ubah`/`hapus`, checkbox induknya ikut tercentang dan atribut `disabled` submodul dicabut sehingga tidak ikut terhapus saat disimpan ulang.
+
 ## 2026-12-07
 
 ### Pilihan Kumpulan KK (`/keluarga`)

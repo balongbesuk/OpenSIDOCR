@@ -814,7 +814,7 @@ class User_model extends MY_Model
         return $this->hak_akses($group, $url_modul, $akses, $url_modul);
     }
 
-    public function hak_akses($group, $url_modul, $akses, $pakai_url = false)
+    public function hak_akses($group, $url_modul, $akses, $pakai_url = false, $id_modul = null)
     {
         $controller = explode('/', $url_modul);
         // Demo tidak boleh mengakses menu tertentu
@@ -840,6 +840,10 @@ class User_model extends MY_Model
         // Controller yang boleh diakses oleh semua pengguna yg telah login
         if ($group && in_array($controller[0], ['notif', 'pengguna', 'tte', 'sign', 'surat_kecamatan'])) {
             return true;
+        }
+
+        if ($id_modul) {
+            return $this->grup_model->ada_akses_modul($group, $id_modul, $akses);
         }
 
         if ($pakai_url) {

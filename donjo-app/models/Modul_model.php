@@ -89,12 +89,12 @@ class Modul_model extends MY_Model
                 $data[$i]['modul']    = str_replace('[Pemerintah Desa]', ucwords(setting('sebutan_pemerintah_desa')), SebutanDesa($data[$i]['modul']));
                 $data[$i]['submodul'] = $this->list_sub_modul_aktif($data[$i]['id']);
                 // Kelompok submenu yg kosong tidak dimasukkan
-                if (! empty($data[$i]['submodul']) || ! empty($data[$i]['url'])) {
+                if (! empty($data[$i]['submodul']) || (! empty($data[$i]['url']) && $this->user_model->hak_akses($_SESSION['grup'], $data[$i]['url'], 'b', false, $data[$i]['id']))) {
                     $aktif[] = $data[$i];
                 }
             } else {
                 // Modul yang tidak boleh diakses tidak dimasukkan
-                if ($this->user_model->hak_akses($_SESSION['grup'], $data[$i]['url'], 'b')) {
+                if ($this->user_model->hak_akses($_SESSION['grup'], $data[$i]['url'], 'b', false, $data[$i]['id'])) {
                     $data[$i]['modul'] = str_replace('[Pemerintah Desa]', ucwords(setting('sebutan_pemerintah_desa')), SebutanDesa($data[$i]['modul']));
                     $aktif[]           = $data[$i];
                 }
@@ -124,7 +124,7 @@ class Modul_model extends MY_Model
 
         foreach ($data as $sub_modul) {
             // Modul yang tidak boleh diakses tidak dimasukkan
-            if ($this->user_model->hak_akses($this->session->grup, $sub_modul['url'], 'b', $pakai_url = true)) {
+            if ($this->user_model->hak_akses($this->session->grup, $sub_modul['url'], 'b', true, $sub_modul['id'])) {
                 $aktif[] = $sub_modul;
             }
         }
