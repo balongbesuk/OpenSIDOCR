@@ -151,7 +151,8 @@
 				var ubah = name.replace("baca", "ubah")
 				var hapus = name.replace("baca", "hapus")
 				if (!$(this).is(':checked')) {
-					// Pastikan akses_ubah dan akses_hapus tidak checked
+					// Pastikan modul[id], akses_ubah dan akses_hapus tidak checked
+					$(modul).prop('checked', false);
 					$("input[name='" + ubah + "']").prop('checked', false);
 					$("input[name='" + hapus + "']").prop('checked', false);
 				}
@@ -180,7 +181,6 @@
 			var id = $(this).attr('id');
 			if (this.checked) {
 				$("input." + id).removeAttr("disabled");
-				$('input[type=checkbox][id^="' + id + '."]').prop('checked', !$(this).is(':checked'));
 			} else {
 				$('input[type=checkbox][id^="' + id + '."]').prop('checked', $(this).is(':checked'));
 				$("input." + id).attr("disabled", true);

@@ -1,12 +1,15 @@
 # Changelog
 
-## 2026-12-07
+## 2026-12-10
 
-### Pilihan Kumpulan KK (`/keluarga`)
-- Fix: memperbaiki pencarian massal **Pilihan Kumpulan KK** di `Keluarga_model::kumpulan_kk_sql()` (`donjo-app/models/Keluarga_model.php`) dengan mengirimkan array No. KK ke `where_in('u.no_kk', $kumpulan_kk_arr)` (sebelumnya string koma sehingga gagal saat >1 No. KK), mendukung pemisah baris baru/spasi dari Excel, serta menambahkan token CSRF di `donjo-app/views/sid/kependudukan/ajax_search_kumpulan_kk.php`.
+### Hak Akses & Pengaturan Grup Pengguna (`Modul_model.php`, `Grup_model.php`, `grup/form.php`)
+- Fix: memperbaiki pengecekan grup Administrator pada `Modul_model::list_aktif()` (`donjo-app/models/Modul_model.php`) dari hardcoded `$_SESSION['grup'] != 1` ke `\App\Models\UserGrup::getGrupId(\App\Models\UserGrup::ADMINISTRATOR)` agar menu **Pengaturan** tampil saat ID grup Administrator bukan `1`.
+- Fix: menambahkan pengecekan `hak_akses(..., 'b', true)` pada `Modul_model::list_aktif()` untuk menu induk ber-URL yang submenunya kosong/tersembunyi (`hidden = 2`, seperti **Bantuan**) agar tidak lagi muncul tanpa izin.
+- Fix: memperbaiki `Grup_model::get_hak_akses()` (`donjo-app/models/Grup_model.php`) agar syarat `m.parent = 0` hanya berlaku bila `m.url = ""` (tidak memaksa hak baca `b = 1` pada menu induk ber-URL) dan mengurutkan `akses ASC` agar URL duplikat mempertahankan hak akses tertinggi; serta mengosongkan `$_SESSION['hak_akses_url']` dan `$_SESSION['hak_akses']` di `Grup_model::simpan_akses()`.
+- Fix: menghapus reset state checkbox submodul pada `$(document).ready` (`prop('checked', !$(this).is(':checked'))`) serta ikut meng-uncheck `modul[id][]` saat **Hak Baca** di-uncheck di `donjo-app/views/grup/form.php`.
 
-### Lengkapi Alamat Excel Dinas (`/penduduk`)
-- Feat: menambahkan fitur read-only **Lengkapi Alamat Excel (RT/RW)** di dropdown **Impor / Ekspor** halaman `/penduduk` (`donjo-app/views/sid/kependudukan/penduduk.php`, `ajax_sinkron_alamat_excel.php`, dan `donjo-app/controllers/Penduduk.php`) untuk mencocokkan Excel `.xlsx` dinas (berdasarkan `NIK` & opsional `NO.KK`) ke database OpenSID tanpa menyimpan data/mengubah database, lengkap dengan contoh format `.xlsx`, kolom **DUSUN**, **RW**, **RT**, serta **KETERANGAN** (`Aktif (Cocok)`, `Meninggal`, `Pindah`, `Hilang`, `No. KK sementara/berbeda`, atau fallback alamat dari No. KK).
+### Seeder Data Awal (`Data_awal_seeder.php`)
+- Fix: memberi tanda kutip pada konstanta string `'openkab'` di `donjo-app/models/seeders/Data_awal_seeder.php` agar proses fresh install tidak gagal dengan `Undefined constant "openkab"` di PHP 8.x.
 
 ## 2026-12-01
 
