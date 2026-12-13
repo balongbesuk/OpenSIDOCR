@@ -43,6 +43,7 @@ use App\Models\Penduduk as PendudukModel;
 use App\Models\SyaratSurat;
 use App\Models\UserGrup;
 use OpenSpout\Reader\Common\Creator\ReaderEntityFactory;
+use OpenSpout\Writer\Common\Creator\Style\StyleBuilder;
 use OpenSpout\Writer\Common\Creator\WriterEntityFactory;
 
 class Penduduk extends Admin_Controller
@@ -1170,9 +1171,9 @@ class Penduduk extends Admin_Controller
 
         $writer = WriterEntityFactory::createXLSXWriter();
         $writer->openToBrowser('contoh_format_alamat_dinas.xlsx');
-        $writer->addRow(WriterEntityFactory::createRowFromArray(['NO. URUT', 'NAMA', 'NIK', 'NO.KK']));
-        $writer->addRow(WriterEntityFactory::createRowFromArray([1, 'CONTOH WARGA A', '3517081305460001', '3517081201065093']));
-        $writer->addRow(WriterEntityFactory::createRowFromArray([2, 'CONTOH WARGA B', '3517101006730002', '3517082901150002']));
+        $writer->addRow(WriterEntityFactory::createRowFromArray(['NO. URUT', 'NAMA', 'NIK', 'NO.KK', 'ALAMAT']));
+        $writer->addRow(WriterEntityFactory::createRowFromArray([1, 'CONTOH WARGA A', '3517081305460001', '3517081201065093', 'DUSUN BALONGBESUK RT 01 RW 02']));
+        $writer->addRow(WriterEntityFactory::createRowFromArray([2, 'CONTOH WARGA B', '', '', 'DSN MOJOSONGO RT 03/01']));
         $writer->close();
     }
 
@@ -1216,8 +1217,10 @@ class Penduduk extends Admin_Controller
             return trim((string) $val);
         }, $rows[0]);
 
-        $nikCol = null;
-        $kkCol  = null;
+        $nikCol    = null;
+        $kkCol     = null;
+        $namaCol   = null;
+        $alamatCol = null;
         foreach ($headers as $idx => $name) {
             $norm = strtoupper(preg_replace('/[\s._-]+/', '', $name));
             if ($nikCol === null && $norm === 'NIK') {
@@ -1226,35 +1229,108 @@ class Penduduk extends Admin_Controller
             if ($kkCol === null && in_array($norm, ['NOKK', 'NKK', 'KK'], true)) {
                 $kkCol = $idx;
             }
+            if ($namaCol === null && in_array($norm, ['NAMA', 'NAMALENGKAP', 'NAMAPENDUDUK', 'NAMAPENERIMA'], true)) {
+                $namaCol = $idx;
+            }
+            if ($alamatCol === null && in_array($norm, ['ALAMAT', 'ALAMATLENGKAP', 'ALAMATDOMISILI'], true)) {
+                $alamatCol = $idx;
+            }
         }
 
-        if ($nikCol === null) {
-            $this->session->set_flashdata('notif', 'Kolom header "NIK" tidak ditemukan pada baris pertama Excel.');
+        if ($nikCol === null && $namaCol === null) {
+            $this->session->set_flashdata('notif', 'Kolom header "NIK" atau "NAMA" tidak ditemukan pada baris pertama Excel.');
             redirect('penduduk');
         }
 
-        $dataRows       = array_slice($rows, 1);
-        [$byNik, $byKk] = $this->lookupAlamatPenduduk($dataRows, $nikCol, $kkCol);
+        $dataRows                 = array_slice($rows, 1);
+        [$byNik, $byKk, $byNama] = $this->lookupAlamatPenduduk($dataRows, $nikCol, $kkCol, $namaCol);
+
+        $extraHeaders = [];
+        if ($nikCol === null) {
+            $extraHeaders[] = 'NIK';
+        }
+        if ($kkCol === null) {
+            $extraHeaders[] = 'NO.KK';
+        }
+
+        $stylePindah = (new StyleBuilder())->setBackgroundColor('CCE5FF')->build();
+        $styleMati   = (new StyleBuilder())->setBackgroundColor('F8D7DA')->build();
 
         $writer = WriterEntityFactory::createXLSXWriter();
         $writer->openToBrowser('hasil_sinkron_alamat_' . date('Ymd_His') . '.xlsx');
-        $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($headers, ['DUSUN', 'RW', 'RT', 'KETERANGAN'])));
+        $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($headers, $extraHeaders, ['DUSUN', 'RW', 'RT', 'KETERANGAN'])));
 
         $colCount = count($headers);
         foreach ($dataRows as $row) {
-            $padded  = array_pad(array_slice($row, 0, $colCount), $colCount, '');
-            $nik     = preg_replace('/\D/', '', (string) ($padded[$nikCol] ?? ''));
-            $excelKk = $kkCol !== null ? preg_replace('/\D/', '', (string) ($padded[$kkCol] ?? '')) : '';
+            $padded   = array_pad(array_slice($row, 0, $colCount), $colCount, '');
+            $nik      = $nikCol !== null ? preg_replace('/\D/', '', (string) ($padded[$nikCol] ?? '')) : '';
+            $excelKk  = $kkCol !== null ? preg_replace('/\D/', '', (string) ($padded[$kkCol] ?? '')) : '';
+            $namaNorm = $namaCol !== null ? $this->normNamaSinkron((string) ($padded[$namaCol] ?? '')) : '';
+            $alamat   = $alamatCol !== null ? trim((string) ($padded[$alamatCol] ?? '')) : '';
 
-            $p  = ($nik !== '' && isset($byNik[$nik])) ? $byNik[$nik] : null;
-            $kk = ($p === null && $excelKk !== '' && isset($byKk[$excelKk])) ? $byKk[$excelKk] : null;
+            $p         = ($nik !== '' && isset($byNik[$nik])) ? $byNik[$nik] : null;
+            $matchMode = $p !== null ? 'nik' : '';
+            $ganda     = [];
+
+            if ($p === null && $nik === '' && $namaNorm !== '' && isset($byNama[$namaNorm])) {
+                $kandidat = $byNama[$namaNorm];
+                if (count($kandidat) > 1 && $excelKk !== '') {
+                    $byKkMatch = array_values(array_filter($kandidat, static fn ($c) => (string) ($c['no_kk'] ?? '') === $excelKk));
+                    if (! empty($byKkMatch)) {
+                        $kandidat = $byKkMatch;
+                    }
+                }
+                if (count($kandidat) === 1) {
+                    $p         = $kandidat[0];
+                    $matchMode = 'nama';
+                } elseif ($alamat !== '') {
+                    $terpilih = $this->saringKandidatByAlamat($kandidat, $alamat);
+                    if (count($terpilih) === 1) {
+                        $p         = $terpilih[0];
+                        $matchMode = 'nama_alamat';
+                    } else {
+                        $ganda = $terpilih;
+                    }
+                } else {
+                    $ganda = $kandidat;
+                }
+            }
+
+            $kk = ($p === null && empty($ganda) && $excelKk !== '' && isset($byKk[$excelKk])) ? $byKk[$excelKk] : null;
+
+            if ($p !== null) {
+                if ($nikCol !== null && $nik === '' && ! empty($p['nik'])) {
+                    $padded[$nikCol] = (string) $p['nik'];
+                }
+                if ($kkCol !== null && $excelKk === '' && ! empty($p['no_kk'])) {
+                    $padded[$kkCol] = (string) $p['no_kk'];
+                }
+            }
 
             $dusun = $p['dusun'] ?? ($kk['dusun'] ?? '');
             $rw    = $p['rw'] ?? ($kk['rw'] ?? '');
             $rt    = $p['rt'] ?? ($kk['rt'] ?? '');
-            $ket   = $this->susunKeteranganSinkron($p, $kk, $nik, $excelKk, $kkCol !== null);
+            $ket   = $this->susunKeteranganSinkron($p, $kk, $nik, $excelKk, $kkCol !== null, $namaNorm, $matchMode, $ganda);
 
-            $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($padded, [$dusun, $rw, $rt, $ket])));
+            $extraValues = [];
+            if ($nikCol === null) {
+                $extraValues[] = (string) ($p['nik'] ?? '');
+            }
+            if ($kkCol === null) {
+                $extraValues[] = (string) ($p['no_kk'] ?? '');
+            }
+
+            $rowStyle = null;
+            if ($p !== null) {
+                $st = (int) ($p['status_dasar'] ?? 0);
+                if ($st === 2) {
+                    $rowStyle = $styleMati;
+                } elseif ($st === 3) {
+                    $rowStyle = $stylePindah;
+                }
+            }
+
+            $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($padded, $extraValues, [$dusun, $rw, $rt, $ket]), $rowStyle));
         }
 
         $writer->close();
@@ -1283,12 +1359,61 @@ class Penduduk extends Admin_Controller
         return $rows;
     }
 
-    private function lookupAlamatPenduduk(array $dataRows, int $nikCol, ?int $kkCol): array
+    private function normNamaSinkron(string $nama): string
     {
-        $nikList = [];
-        $kkList  = [];
+        return mb_strtoupper(trim((string) preg_replace('/\s+/', ' ', $nama)), 'UTF-8');
+    }
+
+    private function saringKandidatByAlamat(array $kandidat, string $alamat): array
+    {
+        $addr = mb_strtoupper($alamat, 'UTF-8');
+        $rt   = null;
+        $rw   = null;
+        if (preg_match('/\bRT\s*[:.\-]?\s*0*(\d+)\s*[\/\-]\s*(?:RW\s*[:.\-]?\s*)?0*(\d+)/i', $addr, $m)) {
+            $rt = (int) $m[1];
+            $rw = (int) $m[2];
+        } else {
+            if (preg_match('/\bRT\s*[:.\-]?\s*0*(\d+)/i', $addr, $m)) {
+                $rt = (int) $m[1];
+            }
+            if (preg_match('/\bRW\s*[:.\-]?\s*0*(\d+)/i', $addr, $m)) {
+                $rw = (int) $m[1];
+            }
+        }
+
+        $bestScore = 0;
+        $winners   = [];
+        foreach ($kandidat as $c) {
+            $score = 0;
+            $dusun = $this->normNamaSinkron((string) ($c['dusun'] ?? ''));
+            if ($dusun !== '' && strpos($addr, $dusun) !== false) {
+                $score += 2;
+            }
+            if ($rt !== null && (int) ltrim((string) ($c['rt'] ?? ''), '0') === $rt) {
+                $score++;
+            }
+            if ($rw !== null && (int) ltrim((string) ($c['rw'] ?? ''), '0') === $rw) {
+                $score++;
+            }
+
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $winners   = [$c];
+            } elseif ($score > 0 && $score === $bestScore) {
+                $winners[] = $c;
+            }
+        }
+
+        return $bestScore > 0 ? $winners : $kandidat;
+    }
+
+    private function lookupAlamatPenduduk(array $dataRows, ?int $nikCol, ?int $kkCol, ?int $namaCol): array
+    {
+        $nikList  = [];
+        $kkList   = [];
+        $namaList = [];
         foreach ($dataRows as $row) {
-            $nik = preg_replace('/\D/', '', (string) ($row[$nikCol] ?? ''));
+            $nik = $nikCol !== null ? preg_replace('/\D/', '', (string) ($row[$nikCol] ?? '')) : '';
             if ($nik !== '') {
                 $nikList[$nik] = true;
             }
@@ -1296,6 +1421,12 @@ class Penduduk extends Admin_Controller
                 $kk = preg_replace('/\D/', '', (string) ($row[$kkCol] ?? ''));
                 if (strlen($kk) === 16 && strpos($kk, '0000') !== 0) {
                     $kkList[$kk] = true;
+                }
+            }
+            if ($namaCol !== null && $nik === '') {
+                $nama = $this->normNamaSinkron((string) ($row[$namaCol] ?? ''));
+                if ($nama !== '') {
+                    $namaList[$nama] = true;
                 }
             }
         }
@@ -1332,25 +1463,27 @@ class Penduduk extends Admin_Controller
             }
         }
 
-        return [$byNik, $byKk];
+        $byNama = [];
+        foreach (array_chunk(array_keys($namaList), 300) as $chunk) {
+            $rows = $this->db
+                ->select('p.nama, p.nik, p.status_dasar, k.no_kk, c.dusun, c.rw, c.rt')
+                ->from('tweb_penduduk p')
+                ->join('tweb_keluarga k', 'p.id_kk = k.id', 'left')
+                ->join('tweb_wil_clusterdesa c', 'COALESCE(p.id_cluster, k.id_cluster) = c.id', 'left')
+                ->where('p.config_id', $configId)
+                ->where_in('p.nama', $chunk)
+                ->get()
+                ->result_array();
+            foreach ($rows as $r) {
+                $byNama[$this->normNamaSinkron((string) $r['nama'])][] = $r;
+            }
+        }
+
+        return [$byNik, $byKk, $byNama];
     }
 
-    private function susunKeteranganSinkron(?array $p, ?array $kk, string $nik, string $excelKk, bool $hasKkCol): string
+    private function susunKeteranganSinkron(?array $p, ?array $kk, string $nik, string $excelKk, bool $hasKkCol, string $namaNorm, string $matchMode, array $ganda): string
     {
-        if ($nik === '') {
-            return 'NIK kosong';
-        }
-
-        if ($p === null) {
-            if ($kk !== null) {
-                return "NIK tidak ditemukan di OpenSID; alamat diambil dari No. KK ({$excelKk})";
-            }
-
-            return ($hasKkCol && $excelKk === '')
-                ? 'NIK tidak ditemukan di OpenSID; No. KK kosong'
-                : 'NIK tidak ditemukan di OpenSID';
-        }
-
         $statusMap = [
             1 => 'Aktif',
             2 => 'Meninggal',
@@ -1358,11 +1491,36 @@ class Penduduk extends Admin_Controller
             4 => 'Hilang',
             6 => 'Pergi',
         ];
+
+        if (! empty($ganda)) {
+            $opsi = array_map(static function ($c) use ($statusMap) {
+                $st = $statusMap[(int) ($c['status_dasar'] ?? 0)] ?? 'Lainnya';
+
+                return trim("{$c['dusun']} RT {$c['rt']}/RW {$c['rw']} ({$st})");
+            }, array_slice($ganda, 0, 5));
+
+            return 'Nama ganda (' . count($ganda) . '): ' . implode('; ', $opsi);
+        }
+
+        if ($p === null) {
+            if ($kk !== null) {
+                return "NIK tidak ditemukan di OpenSID; alamat diambil dari No. KK ({$excelKk})";
+            }
+
+            if ($nik === '') {
+                return $namaNorm === '' ? 'NIK dan Nama kosong' : 'Nama tidak ditemukan di OpenSID';
+            }
+
+            return ($hasKkCol && $excelKk === '')
+                ? 'NIK tidak ditemukan di OpenSID; No. KK kosong'
+                : 'NIK tidak ditemukan di OpenSID';
+        }
+
         $statusDasar = (int) ($p['status_dasar'] ?? 0);
         $statusText  = $statusMap[$statusDasar] ?? "Status Dasar ({$statusDasar})";
         $notes       = [$statusText];
 
-        if ($hasKkCol) {
+        if ($hasKkCol && ($excelKk !== '' || $matchMode === 'nik')) {
             $dbKk = (string) ($p['no_kk'] ?? '');
             if ($excelKk === '' || strlen($excelKk) !== 16 || strpos($excelKk, '0000') === 0) {
                 $notes[] = 'No. KK Excel sementara/tidak lengkap (OpenSID: ' . ($dbKk ?: '-') . ')';
@@ -1371,6 +1529,20 @@ class Penduduk extends Admin_Controller
             }
         }
 
-        return ($statusDasar === 1 && count($notes) === 1) ? 'Aktif (Cocok)' : implode('; ', $notes);
+        if ($statusDasar === 1 && count($notes) === 1) {
+            if ($matchMode === 'nama_alamat') {
+                return 'Aktif (Cocok Nama + Alamat)';
+            }
+
+            return $matchMode === 'nama' ? 'Aktif (Cocok Nama)' : 'Aktif (Cocok)';
+        }
+
+        if ($matchMode === 'nama_alamat') {
+            $notes[] = 'Cocok Nama + Alamat';
+        } elseif ($matchMode === 'nama') {
+            $notes[] = 'Cocok Nama';
+        }
+
+        return implode('; ', $notes);
     }
 }

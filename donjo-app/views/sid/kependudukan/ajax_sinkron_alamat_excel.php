@@ -14,7 +14,7 @@
 			<div class="col-sm-9">
 				<input type="file" name="berkas_excel" id="berkas_excel_dinas" class="form-control input-sm" accept=".xlsx" required>
 				<p class="help-block text-muted" style="margin-top: 6px;">
-					Wajib memiliki kolom header <code>NIK</code> (kolom <code>NO.KK</code> / <code>NKK</code> / <code>KK</code> bersifat opsional untuk pengecekan No. KK sementara/berubah).
+					Wajib memiliki kolom header <code>NIK</code> atau <code>NAMA</code> (kolom <code>NO.KK</code> / <code>NKK</code> / <code>KK</code> dan <code>ALAMAT</code> bersifat opsional — <code>ALAMAT</code> dipakai menyaring jika terdapat nama kembar).
 				</p>
 			</div>
 		</div>
@@ -37,6 +37,7 @@
 								<th>NAMA</th>
 								<th>NIK</th>
 								<th>NO.KK</th>
+								<th>ALAMAT</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -45,12 +46,14 @@
 								<td>CONTOH WARGA A</td>
 								<td>3517081305460001</td>
 								<td>3517081201065093</td>
+								<td>DUSUN BALONGBESUK RT 01 RW 02</td>
 							</tr>
 							<tr>
 								<td>2</td>
 								<td>CONTOH WARGA B</td>
-								<td>3517101006730002</td>
-								<td>3517082901150002</td>
+								<td></td>
+								<td></td>
+								<td>DSN MOJOSONGO RT 03/01</td>
 							</tr>
 						</tbody>
 					</table>
