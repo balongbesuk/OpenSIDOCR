@@ -4,6 +4,7 @@
 
 ### Lengkapi Alamat Excel Dinas (`/penduduk`)
 - Feat: mendukung pencocokan **by name** (`NAMA` + opsional `ALAMAT` / `NO.KK`) pada `Penduduk::proses_sinkron_alamat_excel()` (`donjo-app/controllers/Penduduk.php`, `donjo-app/views/sid/kependudukan/ajax_sinkron_alamat_excel.php`) sehingga kolom `NIK` tidak lagi wajib, otomatis melengkapi `NIK` & `NO.KK` (baik di kolom kosong maupun menambahkannya bila belum ada), menyaring nama kembar berdasarkan kecocokan `NO.KK` / nama dusun & RT/RW di `ALAMAT` (tetap mengosongkan data & memberi daftar kandidat di `KETERANGAN` bila masih >= 2 orang), serta memberi warna baris **biru** (`#CCE5FF`) untuk penduduk **Pindah** dan **merah** (`#F8D7DA`) untuk penduduk **Meninggal**.
+- Fix: menyaring nama dusun pada `Penduduk::saringKandidatByAlamat()` (`donjo-app/controllers/Penduduk.php`) tanpa spasi/tanda baca dengan toleransi terpotong 1 huruf di akhir (mis. `DSN BALONG BESUK` & `DUSUN BALONGBESU`), serta memberi warna baris **abu-abu** (`#E2E3E5`) bila data tidak ditemukan di OpenSID.
 
 ## 2026-12-10
 

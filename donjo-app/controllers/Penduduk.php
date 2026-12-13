@@ -1253,8 +1253,9 @@ class Penduduk extends Admin_Controller
             $extraHeaders[] = 'NO.KK';
         }
 
-        $stylePindah = (new StyleBuilder())->setBackgroundColor('CCE5FF')->build();
-        $styleMati   = (new StyleBuilder())->setBackgroundColor('F8D7DA')->build();
+        $stylePindah         = (new StyleBuilder())->setBackgroundColor('CCE5FF')->build();
+        $styleMati           = (new StyleBuilder())->setBackgroundColor('F8D7DA')->build();
+        $styleTidakDitemukan = (new StyleBuilder())->setBackgroundColor('E2E3E5')->build();
 
         $writer = WriterEntityFactory::createXLSXWriter();
         $writer->openToBrowser('hasil_sinkron_alamat_' . date('Ymd_His') . '.xlsx');
@@ -1328,6 +1329,8 @@ class Penduduk extends Admin_Controller
                 } elseif ($st === 3) {
                     $rowStyle = $stylePindah;
                 }
+            } elseif ($kk === null && empty($ganda)) {
+                $rowStyle = $styleTidakDitemukan;
             }
 
             $writer->addRow(WriterEntityFactory::createRowFromArray(array_merge($padded, $extraValues, [$dusun, $rw, $rt, $ket]), $rowStyle));
@@ -1381,12 +1384,13 @@ class Penduduk extends Admin_Controller
             }
         }
 
-        $bestScore = 0;
-        $winners   = [];
+        $addrNoSpace = preg_replace('/[^A-Z0-9]/', '', $addr);
+        $bestScore   = 0;
+        $winners     = [];
         foreach ($kandidat as $c) {
-            $score = 0;
-            $dusun = $this->normNamaSinkron((string) ($c['dusun'] ?? ''));
-            if ($dusun !== '' && strpos($addr, $dusun) !== false) {
+            $score        = 0;
+            $dusunNoSpace = preg_replace('/[^A-Z0-9]/', '', $this->normNamaSinkron((string) ($c['dusun'] ?? '')));
+            if ($dusunNoSpace !== '' && (strpos($addrNoSpace, $dusunNoSpace) !== false || (strlen($dusunNoSpace) >= 6 && strpos($addrNoSpace, substr($dusunNoSpace, 0, -1)) !== false))) {
                 $score += 2;
             }
             if ($rt !== null && (int) ltrim((string) ($c['rt'] ?? ''), '0') === $rt) {
