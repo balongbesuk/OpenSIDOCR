@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15
+
+### Pengaturan Surat (`/surat_master`)
+- Fix: mencegah `TypeError` (`in_array(): Argument #2 ($haystack) must be of type array, null given`) di `Surat_master::syaratSuratDatatables()` (`donjo-app/controllers/Surat_master.php`) saat `syarat_surat` bernilai `null`/kosong dengan fallback `json_decode($suratMaster->syarat_surat ?? '[]') ?? []`.
+
 ## 2026-12-13
 
 ### Lengkapi Alamat Excel Dinas (`/penduduk`)
