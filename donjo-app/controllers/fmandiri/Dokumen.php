@@ -263,9 +263,9 @@ class Dokumen extends Mandiri_Controller
         }
 
         $ext          = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-        $allowed_exts = ['jpg', 'jpeg', 'png', 'pdf'];
+        $allowed_exts = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
         if (! in_array($ext, $allowed_exts, true)) {
-            return 'Format berkas tidak diizinkan. Hanya mendukung file JPG, PNG, dan PDF.';
+            return 'Format berkas tidak diizinkan. Hanya mendukung file JPG, PNG, WEBP, dan PDF.';
         }
 
         if (function_exists('finfo_open')) {
@@ -277,6 +277,7 @@ class Dokumen extends Mandiri_Controller
                 'jpg'  => ['image/jpeg', 'image/pjpeg'],
                 'jpeg' => ['image/jpeg', 'image/pjpeg'],
                 'png'  => ['image/png', 'image/x-png'],
+                'webp' => ['image/webp'],
                 'pdf'  => ['application/pdf', 'application/x-pdf', 'application/acrobat', 'applications/vnd.pdf', 'text/pdf'],
             ];
 

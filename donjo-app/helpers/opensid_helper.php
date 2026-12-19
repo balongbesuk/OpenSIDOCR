@@ -686,6 +686,10 @@ function ambilBerkas($nama_berkas, $redirect_url = null, $unique_id = null, $lok
                 $mime = 'image/svg+xml';
                 break;
 
+            case '.webp':
+                $mime = 'image/webp';
+                break;
+
             case '.pdf':
                 $mime = 'application/pdf';
                 break;

@@ -142,13 +142,15 @@ define('MIME_TYPE_GAMBAR', serialize([
 
     'image/png',  'image/x-png',
 
+    'image/webp',
+
 ]));
 
 
 
 define('EXT_GAMBAR', serialize([
 
-    '.jpg', '.jpeg', '.png',
+    '.jpg', '.jpeg', '.png', '.webp',
 
 ]));
 
@@ -317,7 +319,7 @@ function UploadFoto($fupload_name, $old_foto, $dimensi = '200x200')
 
     $config['upload_path']   = LOKASI_USER_PICT;
 
-    $config['allowed_types'] = 'jpg|png|jpeg';
+    $config['allowed_types'] = 'jpg|png|jpeg|webp';
 
     $ci->load->library('MY_Upload', null, 'upload');
 
@@ -567,7 +569,7 @@ function UploadGallery($fupload_name, $old_foto = '', $tipe_file = '')
 
     $config['upload_path']   = LOKASI_GALERI;
 
-    $config['allowed_types'] = 'gif|jpg|png|jpeg';
+    $config['allowed_types'] = 'gif|jpg|png|jpeg|webp';
 
     $ci->load->library('upload');
 
@@ -693,7 +695,7 @@ function UploadArtikel($fupload_name, $gambar)
 
     $config['upload_path']   = LOKASI_FOTO_ARTIKEL;
 
-    $config['allowed_types'] = 'gif|jpg|png|jpeg';
+    $config['allowed_types'] = 'gif|jpg|png|jpeg|webp';
 
     $ci->load->library('upload');
 
@@ -763,7 +765,7 @@ function UploadPeta($fupload_name, $lokasi, $old_foto = null)
 
         'upload_path'   => $lokasi,
 
-        'allowed_types' => 'gif|jpg|png|jpeg',
+        'allowed_types' => 'gif|jpg|png|jpeg|webp',
 
     ]);
 
@@ -811,6 +813,32 @@ function UploadPeta($fupload_name, $lokasi, $old_foto = null)
 
 
 
+function _gd_create_image(string $filepath, string $mime)
+{
+    if ($mime === 'image/png' || $mime === 'image/x-png') {
+        return imagecreatefrompng($filepath);
+    }
+
+    if ($mime === 'image/webp') {
+        return imagecreatefromwebp($filepath);
+    }
+
+    return imagecreatefromjpeg($filepath);
+}
+
+function _gd_save_image($image, string $filepath, string $mime): bool
+{
+    if ($mime === 'image/png' || $mime === 'image/x-png') {
+        return imagepng($image, $filepath, 5);
+    }
+
+    if ($mime === 'image/webp') {
+        return imagewebp($image, $filepath, 85);
+    }
+
+    return imagejpeg($image, $filepath);
+}
+
 function ResizeGambar($filename, $path, $dimensi)
 
 {
@@ -818,6 +846,28 @@ function ResizeGambar($filename, $path, $dimensi)
     $source_path = $filename;
 
     $target_path = $path;
+
+    $imgInfo     = @getimagesize($source_path);
+    if (($imgInfo[2] ?? null) === IMAGETYPE_WEBP) {
+        $src = imagecreatefromwebp($source_path);
+        if (! $src) {
+            return false;
+        }
+        $w     = imagesx($src);
+        $h     = imagesy($src);
+        $ratio = min($dimensi['width'] / max(1, $w), $dimensi['height'] / max(1, $h), 1);
+        $nw    = max(1, (int) round($w * $ratio));
+        $nh    = max(1, (int) round($h * $ratio));
+        $dst   = imagecreatetruecolor($nw, $nh);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        $ok = imagewebp($dst, $target_path, 85);
+        imagedestroy($dst);
+        imagedestroy($src);
+
+        return $ok;
+    }
 
     $imgdata     = exif_read_data($target_path, 'IFD0');
 
@@ -913,9 +963,9 @@ function resizeImage($filepath_in, $tipe_file, $dimensi, $filepath_out = '')
 
 {
 
-    // Hanya bisa resize jpeg atau png
+    // Hanya bisa resize jpeg, png, atau webp
 
-    $mime_type_image = ['image/jpeg', 'image/pjpeg', 'image/png', 'image/x-png'];
+    $mime_type_image = ['image/jpeg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp'];
 
     if (! in_array($tipe_file, $mime_type_image)) {
 
@@ -939,11 +989,11 @@ function resizeImage($filepath_in, $tipe_file, $dimensi, $filepath_out = '')
 
 
 
-    $is_png = ($tipe_file == 'image/png' || $tipe_file == 'image/x-png');
+    $has_alpha = in_array($tipe_file, ['image/png', 'image/x-png', 'image/webp'], true);
 
 
 
-    $image      = ($is_png) ? imagecreatefrompng($filepath_in) : imagecreatefromjpeg($filepath_in);
+    $image      = _gd_create_image($filepath_in, $tipe_file);
 
     $width      = imagesx($image);
 
@@ -981,7 +1031,7 @@ function resizeImage($filepath_in, $tipe_file, $dimensi, $filepath_out = '')
 
         $image_p = imagecreatetruecolor($new_width, $new_height);
 
-        if ($is_png) {
+        if ($has_alpha) {
 
             // http://stackoverflow.com/questions/279236/how-do-i-resize-pngs-with-transparency-in-php
 
@@ -993,15 +1043,7 @@ function resizeImage($filepath_in, $tipe_file, $dimensi, $filepath_out = '')
 
         imagecopyresampled($image_p, $image, 0, 0, $cut_width, $cut_height, $dst_width, $dst_height, $width, $height);
 
-        if ($is_png) {
-
-            imagepng($image_p, $filepath_out, 5);
-
-        } else {
-
-            imagejpeg($image_p, $filepath_out);
-
-        }
+        _gd_save_image($image_p, $filepath_out, $tipe_file);
 
         imagedestroy($image_p);
 
@@ -1057,11 +1099,11 @@ function UploadResizeImage($lokasi, $dimensi, $jenis_upload, $fupload_name, $nam
 
 {
 
-    // Hanya bisa upload jpeg atau png
+    // Hanya bisa upload jpeg, png, atau webp
 
-    $mime_type_image = ['image/jpeg', 'image/pjpeg', 'image/png', 'image/x-png'];
+    $mime_type_image = ['image/jpeg', 'image/pjpeg', 'image/png', 'image/x-png', 'image/webp'];
 
-    $ext_type_image  = ['.jpg', '.jpeg', '.png'];
+    $ext_type_image  = ['.jpg', '.jpeg', '.png', '.webp'];
 
     $ext             = get_extension($fupload_name);
 
@@ -1095,11 +1137,11 @@ function UploadResizeImage($lokasi, $dimensi, $jenis_upload, $fupload_name, $nam
 
 
 
-    $is_png = ($tipe_file == 'image/png' || $tipe_file == 'image/x-png');
+    $has_alpha = in_array($tipe_file, ['image/png', 'image/x-png', 'image/webp'], true);
 
 
 
-    $image      = ($is_png) ? imagecreatefrompng($filepath_in) : imagecreatefromjpeg($filepath_in);
+    $image      = _gd_create_image($filepath_in, $tipe_file);
 
     $width      = imagesx($image);
 
@@ -1131,7 +1173,7 @@ function UploadResizeImage($lokasi, $dimensi, $jenis_upload, $fupload_name, $nam
 
         $image_p = imagecreatetruecolor($new_width, $new_height);
 
-        if ($is_png) {
+        if ($has_alpha) {
 
             // http://stackoverflow.com/questions/279236/how-do-i-resize-pngs-with-transparency-in-php
 
@@ -1143,15 +1185,7 @@ function UploadResizeImage($lokasi, $dimensi, $jenis_upload, $fupload_name, $nam
 
         imagecopyresampled($image_p, $image, 0, 0, 0, 0, $dst_width, $dst_height, $width, $height);
 
-        if ($is_png) {
-
-            imagepng($image_p, $filepath_out, 5);
-
-        } else {
-
-            imagejpeg($image_p, $filepath_out);
-
-        }
+        _gd_save_image($image_p, $filepath_out, $tipe_file);
 
         imagedestroy($image_p);
 

@@ -91,7 +91,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
                     <button type="button" id="file_browser3" class="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 bg-slate-100 rounded-lg flex items-center justify-center text-slate-600 hover:bg-green-600 hover:text-white transition-all">
                         <i class="fa fa-search text-xs"></i>
                     </button>
-                    <input id="file3" type="file" accept="image/jpeg,image/png,image/gif" capture="user" class="hidden required" name="scan_3">
+                    <input id="file3" type="file" accept="image/jpeg,image/png,image/gif,image/webp" capture="user" class="hidden required" name="scan_3">
                 </div>
             </div>
             <p class="text-[10px] italic text-red-500 font-medium">* Format: JPG, JPEG, PNG, GIF (maksimal 1MB)</p>

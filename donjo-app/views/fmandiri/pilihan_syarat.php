@@ -1,47 +1,92 @@
 <?php
 
+
+
 defined('BASEPATH') || exit('No direct script access allowed');
 
-/*
- * File ini:
- *
- * View modul Layanan Mandiri > Surat
- *
- * donjo-app/views/fmandiri/pilih_syarat.php
- */
+
 
 /*
- * File ini bagian dari:
+
+ * File ini:
+
  *
- * OpenSID
+
+ * View modul Layanan Mandiri > Surat
+
  *
- * Sistem informasi desa sumber terbuka untuk memajukan desa
- *
- * Aplikasi dan source code ini dirilis berdasarkan lisensi GPL V3
- *
- * Hak Cipta 2009 - 2015 Combine Resource Institution (http://lumbungkomunitas.net/)
- * Hak Cipta 2016 - 2020 Perkumpulan Desa Digital Terbuka (https://opendesa.id)
- *
- * Dengan ini diberikan izin, secara gratis, kepada siapa pun yang mendapatkan salinan
- * dari perangkat lunak ini dan file dokumentasi terkait ("Aplikasi Ini"), untuk diperlakukan
- * tanpa batasan, termasuk hak untuk menggunakan, menyalin, mengubah dan/atau mendistribusikan,
- * asal tunduk pada syarat berikut:
- *
- * Pemberitahuan hak cipta di atas dan pemberitahuan izin ini harus disertakan dalam
- * setiap salinan atau bagian penting Aplikasi Ini. Barang siapa yang menghapus atau menghilangkan
- * pemberitahuan ini melanggar ketentuan lisensi Aplikasi Ini.
- *
- * PERANGKAT LUNAK INI DISEDIAKAN "SEBAGAIMANA ADANYA", TANPA JAMINAN APA PUN, BAIK TERSURAT MAUPUN
- * TERSIRAT. PENULIS ATAU PEMEGANG HAK CIPTA SAMA SEKALI TIDAK BERTANGGUNG JAWAB ATAS KLAIM, KERUSAKAN ATAU
- * KEWAJIBAN APAPUN ATAS PENGGUNAAN ATAU LAINNYA TERKAIT APLIKASI INI.
- *
- * @copyright	  Hak Cipta 2009 - 2015 Combine Resource Institution (http://lumbungkomunitas.net/)
- * @copyright	  Hak Cipta 2016 - 2020 Perkumpulan Desa Digital Terbuka (https://opendesa.id)
- * @license	http://www.gnu.org/licenses/gpl.html	GPL V3
- *
- * @see 	https://github.com/OpenSID/OpenSID
+
+ * donjo-app/views/fmandiri/pilih_syarat.php
+
  */
+
+
+
+/*
+
+ * File ini bagian dari:
+
+ *
+
+ * OpenSID
+
+ *
+
+ * Sistem informasi desa sumber terbuka untuk memajukan desa
+
+ *
+
+ * Aplikasi dan source code ini dirilis berdasarkan lisensi GPL V3
+
+ *
+
+ * Hak Cipta 2009 - 2015 Combine Resource Institution (http://lumbungkomunitas.net/)
+
+ * Hak Cipta 2016 - 2020 Perkumpulan Desa Digital Terbuka (https://opendesa.id)
+
+ *
+
+ * Dengan ini diberikan izin, secara gratis, kepada siapa pun yang mendapatkan salinan
+
+ * dari perangkat lunak ini dan file dokumentasi terkait ("Aplikasi Ini"), untuk diperlakukan
+
+ * tanpa batasan, termasuk hak untuk menggunakan, menyalin, mengubah dan/atau mendistribusikan,
+
+ * asal tunduk pada syarat berikut:
+
+ *
+
+ * Pemberitahuan hak cipta di atas dan pemberitahuan izin ini harus disertakan dalam
+
+ * setiap salinan atau bagian penting Aplikasi Ini. Barang siapa yang menghapus atau menghilangkan
+
+ * pemberitahuan ini melanggar ketentuan lisensi Aplikasi Ini.
+
+ *
+
+ * PERANGKAT LUNAK INI DISEDIAKAN "SEBAGAIMANA ADANYA", TANPA JAMINAN APA PUN, BAIK TERSURAT MAUPUN
+
+ * TERSIRAT. PENULIS ATAU PEMEGANG HAK CIPTA SAMA SEKALI TIDAK BERTANGGUNG JAWAB ATAS KLAIM, KERUSAKAN ATAU
+
+ * KEWAJIBAN APAPUN ATAS PENGGUNAAN ATAU LAINNYA TERKAIT APLIKASI INI.
+
+ *
+
+ * @copyright	  Hak Cipta 2009 - 2015 Combine Resource Institution (http://lumbungkomunitas.net/)
+
+ * @copyright	  Hak Cipta 2016 - 2020 Perkumpulan Desa Digital Terbuka (https://opendesa.id)
+
+ * @license	http://www.gnu.org/licenses/gpl.html	GPL V3
+
+ *
+
+ * @see 	https://github.com/OpenSID/OpenSID
+
+ */
+
 ?>
+
+
 
 <div class="form-group mb-0" style="margin-bottom: 0;">
 	<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -56,7 +101,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
 				<option value="-1" <?= selected('-1', $syarat_permohonan[$syarat_id] ?? null); ?>>Bawa bukti fisik ke Kantor Desa</option>
 			<?php endif; ?>
 		</select>
-		<input type="file" id="unggah_syarat_<?= (int) $syarat_id ?>" class="input-unggah-syarat" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;" accept="image/jpeg,image/png,.pdf" data-syarat-id="<?= (int) $syarat_id ?>" data-syarat-nama="<?= html_escape($syarat_nama ?? 'Dokumen Persyaratan') ?>">
+		<input type="file" id="unggah_syarat_<?= (int) $syarat_id ?>" class="input-unggah-syarat" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;" accept="image/jpeg,image/png,image/webp,.pdf" data-syarat-id="<?= (int) $syarat_id ?>" data-syarat-nama="<?= html_escape($syarat_nama ?? 'Dokumen Persyaratan') ?>">
 		<label for="unggah_syarat_<?= (int) $syarat_id ?>" class="btn btn-sm btn-success btn-unggah-syarat" style="margin-bottom: 0; min-height: 38px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; border-radius: 0.5rem; cursor: pointer;" title="Unggah dokumen baru untuk syarat ini">
 			<i class="fa-solid fa-upload"></i>
 			<span>Unggah</span>

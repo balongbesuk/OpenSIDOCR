@@ -104,7 +104,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
 			</label>
 			
 			<!-- Input File Tersembunyi -->
-			<input type="file" class="hidden" id="file" name="satuan" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" />
+			<input type="file" class="hidden" id="file" name="satuan" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" />
 
 			<!-- Kotak Pratinjau / Input Baris Berkas -->
 			<div id="drop_area_berkas" class="border-2 border-dashed border-slate-300 hover:border-teal-500 rounded-2xl p-5 bg-slate-50/70 hover:bg-teal-50/20 transition-all cursor-pointer">

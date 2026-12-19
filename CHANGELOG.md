@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-19
+
+### Dukungan Gambar `.webp`
+- Feat: menambahkan dukungan unggah, validasi MIME, penyajian inline, dan resize GD gambar `.webp` (`donjo-app/config/mimes.php`, `donjo-app/helpers/opensid_helper.php`, `donjo-app/helpers/pict_helper.php`) termasuk bypass `CI_Image_lib` pada `ResizeGambar()` dengan GD WebP (menjaga transparansi) serta helper `_gd_create_image()` & `_gd_save_image()`.
+- Feat: menambahkan `webp` ke `allowed_types` dan validasi/atribut `accept` pada modul upload gambar (`Anjungan_menu.php`, `Identitas_desa.php`, `fmandiri/Dokumen.php`, `Lapak_model.php`, `Mandiri_model.php`, `Pembangunan_dokumentasi_model.php`, `Pembangunan_model.php`, `Pengaduan_model.php`, `Plan_point_model.php`, `Program_bantuan_model.php`, `Setting_model.php`, `Surat_keluar_model.php`, `Surat_masuk_model.php`, `User_model.php`, `Vaksin_covid_model.php`, `Web_dokumen_model.php`, `Web_widget_model.php`, serta view `fmandiri/dokumen/form.php`, `fmandiri/pendaftaran.php`, `fmandiri/pilihan_syarat.php`).
+
 ## 2026-12-15
 
 ### Pengaturan Surat (`/surat_master`)

@@ -437,7 +437,7 @@ class Mandiri_model extends MY_Model
         $this->load->library('MY_Upload', null, 'upload');
         $this->uploadConfig = [
             'upload_path'   => $uploadDir,
-            'allowed_types' => 'gif|jpg|jpeg|png',
+            'allowed_types' => 'gif|jpg|jpeg|png|webp',
             'max_size'      => 1024,
         ];
 
@@ -453,10 +453,10 @@ class Mandiri_model extends MY_Model
 
         // Validasi konten gambar asli & hapus metadata EXIF/polyglot dengan re-encode jika GD tersedia
         $imageInfo = @getimagesize($fullPath);
-        $allowed   = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF];
+        $allowed   = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP];
         if (! $imageInfo || ! in_array($imageInfo[2], $allowed, true)) {
             @unlink($fullPath);
-            session_error('Berkas yang diunggah bukan gambar yang valid (JPG, PNG, atau GIF).');
+            session_error('Berkas yang diunggah bukan gambar yang valid (JPG, PNG, GIF, atau WEBP).');
 
             return null;
         }
@@ -479,6 +479,13 @@ class Mandiri_model extends MY_Model
                 $img = @imagecreatefromgif($fullPath);
                 if ($img) {
                     @imagegif($img, $fullPath);
+                }
+            } elseif ($imageInfo[2] === IMAGETYPE_WEBP && function_exists('imagecreatefromwebp')) {
+                $img = @imagecreatefromwebp($fullPath);
+                if ($img) {
+                    @imagealphablending($img, false);
+                    @imagesavealpha($img, true);
+                    @imagewebp($img, $fullPath, 85);
                 }
             }
             if ($img) {
