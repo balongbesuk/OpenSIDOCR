@@ -1390,8 +1390,10 @@ class Keluarga extends Admin_Controller
             $data['removed_members'] = $removed_rows;
         }
 
-        $matched_db_ids           = array_values(array_filter(array_column($parsed['members'], 'db_id')));
-        $data['dokumen_penduduk'] = [];
+        $data['warning_kk_duplikat'] = '';
+        $data['warning_kk_sama']     = '';
+        $matched_db_ids              = array_values(array_filter(array_column($parsed['members'], 'db_id')));
+        $data['dokumen_penduduk']    = [];
         if (! empty($matched_db_ids)) {
             $data['dokumen_penduduk'] = $this->db
                 ->select('d.id, d.nama, d.satuan, d.tgl_upload, p.nama AS nama_penduduk, p.nik, s.ref_syarat_nama AS jenis_dokumen')
@@ -1405,6 +1407,29 @@ class Keluarga extends Admin_Controller
                 ->order_by('d.tgl_upload', 'DESC')
                 ->get()
                 ->result_array();
+
+            $uploadHash = is_file($uploadedFile) ? @md5_file($uploadedFile) : false;
+            $hasKkDoc   = false;
+            foreach ($data['dokumen_penduduk'] as $doc) {
+                $docPath = rtrim(LOKASI_DOKUMEN, '/\\') . DIRECTORY_SEPARATOR . $doc['satuan'];
+                if ($uploadHash && ! empty($doc['satuan']) && is_file($docPath) && @md5_file($docPath) === $uploadHash) {
+                    $tglDoc = ! empty($doc['tgl_upload']) ? tgl_indo2($doc['tgl_upload']) : '-';
+                    $data['warning_kk_duplikat'] = 'File PDF ini identik dengan dokumen "' . html_escape($doc['nama']) . '" milik ' . html_escape($doc['nama_penduduk']) . ' (diunggah ' . $tglDoc . ').';
+                    break;
+                }
+                $labelDoc = trim(($doc['jenis_dokumen'] ?? '') . ' ' . ($doc['nama'] ?? ''));
+                if (stripos($labelDoc, 'kartu keluarga') !== false || preg_match('/\bKK\b/i', $labelDoc)) {
+                    $hasKkDoc = true;
+                }
+            }
+
+            if ($data['warning_kk_duplikat'] === '' && empty($data['warning_kk_lama'])) {
+                if ($kk && ! empty($kk['tgl_cetak_kk']) && ! empty($parsed['header']['tgl_cetak']) && date('Y-m-d', strtotime($parsed['header']['tgl_cetak'])) === date('Y-m-d', strtotime($kk['tgl_cetak_kk']))) {
+                    $data['warning_kk_sama'] = 'Tanggal cetak KK PDF (' . tgl_indo($parsed['header']['tgl_cetak']) . ') sama dengan tanggal cetak KK yang sudah tersimpan di database.';
+                } elseif ($hasKkDoc) {
+                    $data['warning_kk_sama'] = 'Anggota keluarga ini sudah memiliki dokumen KK tersimpan di database (cek panel Dokumen Kelengkapan di bawah).';
+                }
+            }
         }
 
         $data['parsed'] = $parsed;

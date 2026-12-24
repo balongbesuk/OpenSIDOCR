@@ -4,6 +4,7 @@
 
 ### Pratinjau Impor Kartu Keluarga PDF (`/keluarga`)
 - Feat: menampilkan panel **Dokumen Kelengkapan Penduduk di DB** (`donjo-app/controllers/Keluarga.php`, `donjo-app/views/sid/kependudukan/_import_dokumen_penduduk.php`, `import_pdf_preview.php`, `ajax_import_pdf_preview.php`) lengkap dengan jumlah berkas, pemilik (NIK/Nama), jenis dokumen, tanggal upload, serta tombol Lihat/Unduh agar operator bisa memeriksa apakah scan KK sudah pernah diunggah sebelum menyimpan impor.
+- Feat: menambahkan deteksi duplikat file KK PDF (`md5_file` terhadap berkas dokumen di `LOKASI_DOKUMEN`, kecocokan tanggal cetak KK, serta keberadaan dokumen KK di DB) dan tombol **Unggah KK Lain** pada `Keluarga::proses_import_pdf()`, `import_pdf_preview.php`, dan `ajax_import_pdf_preview.php`.
 
 ## 2026-12-19
 

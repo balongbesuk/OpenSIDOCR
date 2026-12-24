@@ -1,4 +1,18 @@
 <div class="modal-body">
+	<?php if (!empty($warning_kk_duplikat)): ?>
+		<div class="alert alert-danger alert-dismissible">
+			<button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+			<h4><i class="icon fa fa-ban"></i> File KK PDF Sudah Pernah Diunggah!</h4>
+			<?= $warning_kk_duplikat ?>
+		</div>
+	<?php elseif (!empty($warning_kk_sama)): ?>
+		<div class="alert alert-warning alert-dismissible">
+			<button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+			<h4><i class="icon fa fa-warning"></i> Indikasi KK Sudah Ada di Database</h4>
+			<?= $warning_kk_sama ?>
+		</div>
+	<?php endif; ?>
+
 	<?php if (!empty($warning_kk_lama)): ?>
 		<div class="alert alert-warning alert-dismissible">
 			<button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
@@ -203,6 +217,7 @@
 
 		<div class="modal-footer">
 			<button type="button" class="btn btn-social btn-flat btn-danger btn-sm" data-dismiss="modal"><i class="fa fa-times"></i> Batal</button>
+			<button type="button" class="btn btn-social btn-flat btn-primary btn-sm" onclick="$('#modalBox .fetched-data').load('<?= site_url('keluarga/dialog_import_pdf') ?>');"><i class="fa fa-upload"></i> Unggah KK Lain</button>
 			<button type="submit" class="btn btn-social btn-flat btn-success btn-sm pull-right" id="ok"><i class="fa fa-save"></i> Simpan ke Database</button>
 		</div>
 	</form>
