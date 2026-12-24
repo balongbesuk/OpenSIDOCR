@@ -348,7 +348,7 @@ class ComposerStaticInit0c941610dcf6f9eb9c543219a916f15d
     public static $prefixesPsr0 = array (
         'o' =>
         array (
-            'org\\bovigo\\vfs' =>
+            'org\\bovigo\\vfs\\' =>
             array (
                 0 => __DIR__ . '/..' . '/mikey179/vfsstream/src/main/php',
             ),

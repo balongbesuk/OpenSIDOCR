@@ -1,5 +1,5 @@
 /**
- * TinyMCE version 7.9.3 (2026-05-19)
+ * TinyMCE version 8.12.0 (2026-12-16)
  */
 
 (function () {
@@ -59,8 +59,7 @@
         }
     };
     const parseCssValueToInt = (dom, elm, name, computed) => {
-        var _a;
-        const value = parseInt((_a = dom.getStyle(elm, name, computed)) !== null && _a !== void 0 ? _a : '', 10);
+        const value = parseInt(dom.getStyle(elm, name, computed) ?? '', 10);
         // The value maybe be an empty string, so in that case treat it as being 0
         return isNaN(value) ? 0 : value;
     };
@@ -68,7 +67,7 @@
         // Only scroll the selection into view when we're inserting content. Any other
         // triggers the selection should already be in view and resizing would only
         // extend the content area.
-        if ((trigger === null || trigger === void 0 ? void 0 : trigger.type.toLowerCase()) === 'setcontent') {
+        if (trigger?.type.toLowerCase() === 'setcontent') {
             const setContentEvent = trigger;
             return setContentEvent.selection === true || setContentEvent.paste === true;
         }
@@ -80,7 +79,6 @@
      * This method gets executed each time the editor needs to resize.
      */
     const resize = (editor, oldSize, trigger, getExtraMarginBottom) => {
-        var _a;
         const dom = editor.dom;
         const doc = editor.getDoc();
         if (!doc) {
@@ -92,7 +90,7 @@
         }
         const docEle = doc.documentElement;
         const resizeBottomMargin = getExtraMarginBottom ? getExtraMarginBottom() : getAutoResizeOverflowPadding(editor);
-        const minHeight = (_a = getMinHeight(editor)) !== null && _a !== void 0 ? _a : editor.getElement().offsetHeight;
+        const minHeight = getMinHeight(editor) ?? editor.getElement().offsetHeight;
         let resizeHeight = minHeight;
         // Calculate outer height of the doc element using CSS styles
         const marginTop = parseCssValueToInt(dom, docEle, 'margin-top', true);
@@ -125,12 +123,15 @@
             editor.dom.setStyles(editor.getBody(), { 'min-height': 'inherit' });
         }
         // Resize content element
-        if (resizeHeight !== old.totalHeight && (contentHeight - resizeBottomMargin !== old.contentHeight || !old.set)) {
+        // Note: old.contentHeight includes the bottom margin, so with a margin > 0 the content clause is always true.
+        // The uiHeight clause is needed for UI-only changes (e.g. the sliding toolbar drawer) when the margin is 0.
+        if (resizeHeight !== old.totalHeight && (contentHeight - resizeBottomMargin !== old.contentHeight || chromeHeight !== old.uiHeight || !old.set)) {
             const deltaSize = (resizeHeight - old.totalHeight);
             dom.setStyle(editor.getContainer(), 'height', resizeHeight + 'px');
             oldSize.set({
                 totalHeight: resizeHeight,
                 contentHeight,
+                uiHeight: chromeHeight,
                 set: true,
             });
             fireResizeEditor(editor);
@@ -176,7 +177,7 @@
             }
             resize(editor, oldSize, e, getExtraMarginBottom);
         });
-        editor.on('NodeChange SetContent keyup FullscreenStateChanged ResizeContent', (e) => {
+        editor.on('NodeChange SetContent keyup FullscreenStateChanged ResizeContent ToggleToolbarDrawer', (e) => {
             resize(editor, oldSize, e, getExtraMarginBottom);
         });
     };
@@ -193,8 +194,9 @@
      * @class tinymce.autoresize.Plugin
      * @private
      */
+    const PLUGIN_CODE = 'autoresize';
     var Plugin = () => {
-        global$1.add('autoresize', (editor) => {
+        global$1.add(PLUGIN_CODE, (editor) => {
             register$1(editor);
             // If autoresize is enabled, disable resize if the user hasn't explicitly enabled it
             // TINY-8288: This currently does nothing because of a bug in the theme
@@ -205,11 +207,15 @@
                 const oldSize = Cell({
                     totalHeight: 0,
                     contentHeight: 0,
+                    uiHeight: 0,
                     set: false,
                 });
                 register(editor, oldSize);
                 setup(editor, oldSize);
             }
+            return {
+                getMetadata: () => ({ name: 'Autoresize', type: 'opensource', slug: PLUGIN_CODE })
+            };
         });
     };
 

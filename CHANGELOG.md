@@ -7,6 +7,9 @@
 - Feat: menambahkan deteksi duplikat file KK PDF (`md5_file` terhadap berkas dokumen di `LOKASI_DOKUMEN`, kecocokan tanggal cetak KK, serta keberadaan dokumen KK di DB) dan tombol **Unggah KK Lain** pada `Keluarga::proses_import_pdf()`, `import_pdf_preview.php`, dan `ajax_import_pdf_preview.php`.
 - Fix: menambahkan modal konfirmasi Bootstrap `#modal-konfirmasi-simpan-kk` saat menyimpan KK PDF yang terdeteksi duplikat (`_import_dokumen_penduduk.php`, `import_pdf_preview.php`, `ajax_import_pdf_preview.php`) serta mencegah duplikasi arsip di tabel `dokumen` dan menghapus salinan PDF kembar pada `Keluarga::simpan_import_pdf()`.
 
+### Pembaruan Dependensi & Keamanan (`composer.lock`, `vendor/`)
+- Security & Deps: memperbarui `guzzlehttp/guzzle` ke `7.19.1` (menutup 6 security advisory Guzzle), `guzzlehttp/psr7` (`2.13.8`), `guzzlehttp/promises` (`2.6.2`), `tecnickcom/tcpdf` (`6.11.4`), `mikey179/vfsstream` (`1.6.13`), `tinymce/tinymce` (`8.12.0`), `monolog/monolog` (`2.11.1`), `phpseclib/phpseclib` (`3.0.60`), dan menyinkronkan `google/apiclient` (`2.16.1`) dengan constraint PHP `^7.3 || ^8.0` di `composer.json` serta mempertahankan `openspout/openspout` di `3.7.4` agar fitur Excel tetap kompatibel.
+
 ## 2026-12-19
 
 ### Dukungan Gambar `.webp`
