@@ -1390,6 +1390,23 @@ class Keluarga extends Admin_Controller
             $data['removed_members'] = $removed_rows;
         }
 
+        $matched_db_ids           = array_values(array_filter(array_column($parsed['members'], 'db_id')));
+        $data['dokumen_penduduk'] = [];
+        if (! empty($matched_db_ids)) {
+            $data['dokumen_penduduk'] = $this->db
+                ->select('d.id, d.nama, d.satuan, d.tgl_upload, p.nama AS nama_penduduk, p.nik, s.ref_syarat_nama AS jenis_dokumen')
+                ->from('dokumen_hidup d')
+                ->join('tweb_penduduk p', 'p.id = d.id_pend')
+                ->join('ref_syarat_surat s', 's.ref_syarat_id = d.id_syarat', 'left')
+                ->where('d.config_id', identitas('id'))
+                ->where('d.deleted', 0)
+                ->where_in('d.id_pend', $matched_db_ids)
+                ->order_by('p.kk_level', 'ASC')
+                ->order_by('d.tgl_upload', 'DESC')
+                ->get()
+                ->result_array();
+        }
+
         $data['parsed'] = $parsed;
 
         if ($this->input->is_ajax_request()) {

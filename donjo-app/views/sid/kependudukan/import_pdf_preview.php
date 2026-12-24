@@ -75,6 +75,7 @@
 			</div>
 
 			<?php $this->load->view('sid/kependudukan/_import_removed_members', ['removed_members' => $removed_members ?? []]); ?>
+			<?php $this->load->view('sid/kependudukan/_import_dokumen_penduduk', ['dokumen_penduduk' => $dokumen_penduduk ?? []]); ?>
 
 			<div class="box box-primary">
 				<div class="box-header with-border">

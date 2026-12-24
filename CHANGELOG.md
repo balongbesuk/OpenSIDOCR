@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-24
+
+### Pratinjau Impor Kartu Keluarga PDF (`/keluarga`)
+- Feat: menampilkan panel **Dokumen Kelengkapan Penduduk di DB** (`donjo-app/controllers/Keluarga.php`, `donjo-app/views/sid/kependudukan/_import_dokumen_penduduk.php`, `import_pdf_preview.php`, `ajax_import_pdf_preview.php`) lengkap dengan jumlah berkas, pemilik (NIK/Nama), jenis dokumen, tanggal upload, serta tombol Lihat/Unduh agar operator bisa memeriksa apakah scan KK sudah pernah diunggah sebelum menyimpan impor.
+
 ## 2026-12-19
 
 ### Dukungan Gambar `.webp`
