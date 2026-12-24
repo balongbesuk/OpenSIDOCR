@@ -89,7 +89,7 @@
 			</div>
 
 			<?php $this->load->view('sid/kependudukan/_import_removed_members', ['removed_members' => $removed_members ?? []]); ?>
-			<?php $this->load->view('sid/kependudukan/_import_dokumen_penduduk', ['dokumen_penduduk' => $dokumen_penduduk ?? []]); ?>
+			<?php $this->load->view('sid/kependudukan/_import_dokumen_penduduk', ['dokumen_penduduk' => $dokumen_penduduk ?? [], 'warning_kk_duplikat' => $warning_kk_duplikat ?? '']); ?>
 
 			<div class="box box-primary">
 				<div class="box-header with-border">
@@ -225,7 +225,11 @@
 				<div class="box-footer">
 					<a href="<?= site_url('keluarga') ?>" class="btn btn-default btn-sm"><i class="fa fa-times"></i> Batal</a>
 					<a href="<?= site_url('keluarga/dialog_import_pdf') ?>" data-remote="false" data-toggle="modal" data-target="#modalBox" data-title="Impor Kartu Keluarga (PDF)" class="btn btn-primary btn-sm"><i class="fa fa-upload"></i> Unggah KK Lain</a>
-					<button type="submit" class="btn btn-success btn-sm pull-right"><i class="fa fa-save"></i> Simpan ke Database</button>
+					<?php if (! empty($warning_kk_duplikat)): ?>
+						<button type="button" class="btn btn-success btn-sm pull-right" data-toggle="modal" data-target="#modal-konfirmasi-simpan-kk"><i class="fa fa-save"></i> Simpan ke Database</button>
+					<?php else: ?>
+						<button type="submit" class="btn btn-success btn-sm pull-right"><i class="fa fa-save"></i> Simpan ke Database</button>
+					<?php endif; ?>
 				</div>
 			</div>
 		</form>

@@ -1894,27 +1894,44 @@ class Keluarga extends Admin_Controller
             }
         }
 
-        // Arsipkan rekaman dokumen ke tabel `dokumen` OpenSID
-        if (! empty($parsed['pdf_file']) && file_exists(FCPATH . LOKASI_DOKUMEN . $parsed['pdf_file'])) {
+        // Arsipkan rekaman dokumen ke tabel `dokumen` OpenSID (lewati jika file identik sudah ada)
+        $dokFile = ! empty($parsed['pdf_file']) ? FCPATH . LOKASI_DOKUMEN . $parsed['pdf_file'] : '';
+        if ($dokFile !== '' && file_exists($dokFile)) {
             $id_pend_dok = $kepala_penduduk_id ?: ($members[0]['db_id'] ?? null);
             if ($id_pend_dok) {
-                $max_dok_id = $this->db->select_max('id')->get('dokumen')->row()->id ?? 0;
-                $this->db->insert('dokumen', [
-                    'id'         => $max_dok_id + 1,
-                    'config_id'  => $config_id,
-                    'satuan'     => $parsed['pdf_file'],
-                    'nama'       => 'Kartu Keluarga ' . $header['no_kk'],
-                    'enabled'    => 1,
-                    'tgl_upload' => date('Y-m-d H:i:s'),
-                    'id_pend'    => $id_pend_dok,
-                    'kategori'   => 1,
-                    'dok_warga'  => 1,
-                    'tipe'       => 1,
-                    'tahun'      => date('Y'),
-                    'attr'       => json_encode([]),
-                    'created_at' => date('Y-m-d H:i:s'),
-                    'created_by' => $this->session->user ?? 1,
-                ]);
+                $newHash  = @md5_file($dokFile);
+                $sudahAda = false;
+                if ($newHash) {
+                    $existingDocs = $this->db->select('satuan')->where('config_id', $config_id)->where('id_pend', $id_pend_dok)->where('deleted', 0)->get('dokumen_hidup')->result_array();
+                    foreach ($existingDocs as $ed) {
+                        $edPath = FCPATH . LOKASI_DOKUMEN . ($ed['satuan'] ?? '');
+                        if (! empty($ed['satuan']) && is_file($edPath) && @md5_file($edPath) === $newHash) {
+                            $sudahAda = true;
+                            break;
+                        }
+                    }
+                }
+                if ($sudahAda) {
+                    @unlink($dokFile);
+                } else {
+                    $max_dok_id = $this->db->select_max('id')->get('dokumen')->row()->id ?? 0;
+                    $this->db->insert('dokumen', [
+                        'id'         => $max_dok_id + 1,
+                        'config_id'  => $config_id,
+                        'satuan'     => $parsed['pdf_file'],
+                        'nama'       => 'Kartu Keluarga ' . $header['no_kk'],
+                        'enabled'    => 1,
+                        'tgl_upload' => date('Y-m-d H:i:s'),
+                        'id_pend'    => $id_pend_dok,
+                        'kategori'   => 1,
+                        'dok_warga'  => 1,
+                        'tipe'       => 1,
+                        'tahun'      => date('Y'),
+                        'attr'       => json_encode([]),
+                        'created_at' => date('Y-m-d H:i:s'),
+                        'created_by' => $this->session->user ?? 1,
+                    ]);
+                }
             }
         }
 

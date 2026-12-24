@@ -48,3 +48,23 @@
 		<?php endif; ?>
 	</div>
 </div>
+
+<?php if (! empty($warning_kk_duplikat)): ?>
+	<div class="modal fade" id="modal-konfirmasi-simpan-kk" tabindex="-1" role="dialog" aria-hidden="true">
+		<div class="modal-dialog modal-sm">
+			<div class="modal-content">
+				<div class="modal-header bg-red">
+					<button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
+					<h4 class="modal-title"><i class="fa fa-warning"></i> Konfirmasi Simpan KK</h4>
+				</div>
+				<div class="modal-body">
+					<p>File KK PDF ini identik dengan dokumen yang sudah ada di database. Tetap simpan data?</p>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-default btn-sm pull-left" data-dismiss="modal"><i class="fa fa-times"></i> Batal</button>
+					<button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('form_simpan_pdf').submit();"><i class="fa fa-save"></i> Tetap Simpan</button>
+				</div>
+			</div>
+		</div>
+	</div>
+<?php endif; ?>

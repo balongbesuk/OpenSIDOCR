@@ -213,12 +213,16 @@
 		</div>
 
 		<?php $this->load->view('sid/kependudukan/_import_removed_members', ['removed_members' => $removed_members ?? []]); ?>
-		<?php $this->load->view('sid/kependudukan/_import_dokumen_penduduk', ['dokumen_penduduk' => $dokumen_penduduk ?? []]); ?>
+		<?php $this->load->view('sid/kependudukan/_import_dokumen_penduduk', ['dokumen_penduduk' => $dokumen_penduduk ?? [], 'warning_kk_duplikat' => $warning_kk_duplikat ?? '']); ?>
 
 		<div class="modal-footer">
 			<button type="button" class="btn btn-social btn-flat btn-danger btn-sm" data-dismiss="modal"><i class="fa fa-times"></i> Batal</button>
 			<button type="button" class="btn btn-social btn-flat btn-primary btn-sm" onclick="$('#modalBox .fetched-data').load('<?= site_url('keluarga/dialog_import_pdf') ?>');"><i class="fa fa-upload"></i> Unggah KK Lain</button>
-			<button type="submit" class="btn btn-social btn-flat btn-success btn-sm pull-right" id="ok"><i class="fa fa-save"></i> Simpan ke Database</button>
+			<?php if (! empty($warning_kk_duplikat)): ?>
+				<button type="button" class="btn btn-social btn-flat btn-success btn-sm pull-right" id="ok" data-toggle="modal" data-target="#modal-konfirmasi-simpan-kk"><i class="fa fa-save"></i> Simpan ke Database</button>
+			<?php else: ?>
+				<button type="submit" class="btn btn-social btn-flat btn-success btn-sm pull-right" id="ok"><i class="fa fa-save"></i> Simpan ke Database</button>
+			<?php endif; ?>
 		</div>
 	</form>
 </div>
