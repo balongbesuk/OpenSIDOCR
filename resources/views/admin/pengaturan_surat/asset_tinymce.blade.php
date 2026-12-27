@@ -5,6 +5,7 @@
         $(document).ready(function() {
             var default_font = "{{ setting('font_surat') }}"
             tinymce.init({
+        license_key: 'gpl',
                 selector: '.editor',
                 promotion: false,
                 formats: {
@@ -55,6 +56,7 @@
             });
 
             tinymce.init({
+        license_key: 'gpl',
                 selector: 'textarea#format-custom',
                 height: 500,
                 plugins: 'table wordcount',

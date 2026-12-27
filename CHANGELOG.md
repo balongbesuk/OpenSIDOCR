@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-28
+
+### Editor TinyMCE mati karena license key
+- Fix: semua inisialisasi TinyMCE 8 (form artikel/berita, jabatan, pesan OpenDK, dan editor surat) kini memakai `license_key: 'gpl'` (mode open source GPL), sehingga kolom Isi Artikel tidak lagi mati dengan pesan "The editor is disabled because a TinyMCE license key has not been provided."
+
 ## 2026-12-27
 
 ### Warning Dependabot sisa (Carbon, php-jwt, TinyMCE)
