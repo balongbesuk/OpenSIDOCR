@@ -1203,6 +1203,8 @@ class Surat_model extends MY_Model
             $content = ob_get_clean();
 
             $html2pdf = new Html2Pdf();
+            // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
+            $html2pdf->getSecurityService()->resetAllowedHosts();
             $html2pdf->setDefaultFont('Arial');
             $html2pdf->writeHTML($content);
             $html2pdf->output(FCPATH . LOKASI_ARSIP . $lampiran, 'F');

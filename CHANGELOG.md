@@ -2,6 +2,12 @@
 
 ## 2026-12-28
 
+### Dukungan PHP 8.2 dikembalikan
+- Fix: syarat PHP diturunkan dari 8.4 ke **8.2** agar instalasi di server PHP 8.2 (mis. hosting desa) tidak error 500. `composer.json` kini `php: ^8.2` dengan `config.platform.php: 8.2.0` agar lockfile selalu ter-resolve untuk PHP 8.2.
+- `openspout/openspout` 5.18.1 -> 4.28.5 (versi terakhir yang mendukung PHP 8.2; 4.29+ mensyaratkan PHP 8.3+, 5.x PHP 8.4+) dan `spipu/html2pdf` 5.4.0 -> 5.3.3 (5.4.0 mensyaratkan PHP 8.3+). Shim `app/Compat/OpenSpoutCompat.php` disesuaikan ke API OpenSpout 4.28.
+- Mitigasi advisory yang belum terpatch di versi PHP 8.2 tersebut: (1) OpenSpout GHSA-84qc-g7hh-cwgg (atribut XML tak terbatas -> memory exhaustion saat membaca ODS/XLSX jahat, patch hanya di 5.16.1/PHP 8.4) — berkas XLSX/ODS kini diperiksa sebelum dibaca dan ditolak bila ada elemen XML dengan >100 atribut, isi unzip >100 MB, atau entri >10.000; (2) html2pdf SSRF bypass allowlist (patch hanya di 5.4.0/PHP 8.3+) — semua pembuatan PDF kini menegaskan allowlist host remote kosong, gambar surat harus berkas lokal.
+- Sisa advisory `composer audit`: 7 (nesbot/carbon 4, openspout 1, spipu/html2pdf 1, tecnickcom/tcpdf 1), semuanya tanpa patch yang mendukung PHP 8.2 di lini yang dipakai; naik ke PHP 8.4 + OpenSpout 5.x + html2pdf 5.4.0 menutup advisory OpenSpout/html2pdf secara penuh.
+
 ### Security masih menampilkan warning lama
 - Security: manifest TinyMCE di `assets/js/tinymce-651/` kini dikembalikan dengan versi aman 8.12.0 (`package.json` dan `composer.json`), bukan dihapus. Menghapus manifest membuat alert Dependabot lama yatim dan tidak tertutup saat GitHub rescan; dengan manifest versi aman di path yang sama, alert lama seharusnya tertutup pada rescan berikutnya. Dokumen lama TinyMCE 6.5.1 di folder itu diganti catatan versi 8.12.0.
 - Sisa advisory nyata dari `composer.lock`: `nesbot/carbon` 2.74.0 dan `tecnickcom/tcpdf` 6.11.4, keduanya tanpa patch di lini mayor yang dipakai aplikasi ini; `tinymce/tinymce`, `openspout/openspout`, `spipu/html2pdf`, dan `firebase/php-jwt` di lockfile sudah versi aman.

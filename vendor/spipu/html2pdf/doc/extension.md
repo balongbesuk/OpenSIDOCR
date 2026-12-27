@@ -92,7 +92,7 @@ class MyExtension implements ExtensionInterface
     /**
      * @var array
      */
-    private $tagDefinitions = [];
+    private $tagDefinitions = array();
 
     /**
      * {@inheritDoc}
@@ -108,10 +108,10 @@ class MyExtension implements ExtensionInterface
     public function getTags()
     {
         if (empty($this->tagDefinitions)) {
-            $this->tagDefinitions = [
+            $this->tagDefinitions = array(
                 new \Example\Html2Pdf\Tag\Example(),
                 new \Example\Html2Pdf\Tag\Other(),
-            ];
+            );
         }
 
         return $this->tagDefinitions;

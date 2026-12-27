@@ -16,20 +16,15 @@ final class SheetManager
     /**
      * Sheet name should not exceed 31 characters.
      */
-    public const int MAX_LENGTH_SHEET_NAME = 31;
+    public const MAX_LENGTH_SHEET_NAME = 31;
 
     /**
      * Invalid characters that cannot be contained in the sheet name.
      */
-    private const array INVALID_CHARACTERS_IN_SHEET_NAME = ['\\', '/', '?', '*', ':', '[', ']'];
+    private const INVALID_CHARACTERS_IN_SHEET_NAME = ['\\', '/', '?', '*', ':', '[', ']'];
 
-    /**
-     * Names of the sheets of a single workbook, used to enforce name uniqueness within it.
-     * A workbook manager owns exactly one SheetManager, shared by all its sheets.
-     *
-     * @var array<int, string> [SHEET_INDEX] => [SHEET_NAME]
-     */
-    private array $sheetsNameUsed = [];
+    /** @var array<string, array<int, string>> Associative array [WORKBOOK_ID] => [[SHEET_INDEX] => [SHEET_NAME]] keeping track of sheets' name to enforce uniqueness per workbook */
+    private static array $SHEETS_NAME_USED = [];
 
     private readonly StringHelper $stringHelper;
 
@@ -71,10 +66,6 @@ final class SheetManager
             if ($this->doesStartOrEndWithSingleQuote($name)) {
                 $failedRequirements[] = 'It should not start or end with a single quote';
             }
-
-            if ($this->isReservedSheetName($name)) {
-                $failedRequirements[] = 'It should not be a reserved name ("History")';
-            }
         }
 
         if (0 !== \count($failedRequirements)) {
@@ -85,9 +76,19 @@ final class SheetManager
         }
     }
 
+    /**
+     * @param string $workbookId Workbook ID associated to a Sheet
+     */
+    public function markWorkbookIdAsUsed(string $workbookId): void
+    {
+        if (!isset(self::$SHEETS_NAME_USED[$workbookId])) {
+            self::$SHEETS_NAME_USED[$workbookId] = [];
+        }
+    }
+
     public function markSheetNameAsUsed(Sheet $sheet): void
     {
-        $this->sheetsNameUsed[$sheet->getIndex()] = $sheet->getName();
+        self::$SHEETS_NAME_USED[$sheet->getAssociatedWorkbookId()][$sheet->getIndex()] = $sheet->getName();
     }
 
     /**
@@ -114,19 +115,7 @@ final class SheetManager
     }
 
     /**
-     * Returns whether the given name is one of the names that are reserved
-     * by Excel and therefore cannot be used for a worksheet.
-     *
-     * @return bool TRUE if the name is reserved, FALSE otherwise
-     */
-    private function isReservedSheetName(string $name): bool
-    {
-        return 0 === strcasecmp($name, 'History');
-    }
-
-    /**
      * Returns whether the given name is unique.
-     * As in Excel, names differing only by case are considered the same.
      *
      * @param Sheet $sheet The sheet whose future name is checked
      *
@@ -134,8 +123,8 @@ final class SheetManager
      */
     private function isNameUnique(string $name, Sheet $sheet): bool
     {
-        foreach ($this->sheetsNameUsed as $sheetIndex => $sheetName) {
-            if ($sheetIndex !== $sheet->getIndex() && $this->stringHelper->isEqualIgnoringCase($sheetName, $name)) {
+        foreach (self::$SHEETS_NAME_USED[$sheet->getAssociatedWorkbookId()] as $sheetIndex => $sheetName) {
+            if ($sheetIndex !== $sheet->getIndex() && $sheetName === $name) {
                 return false;
             }
         }

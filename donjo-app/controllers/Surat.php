@@ -476,6 +476,8 @@ class Surat extends Admin_Controller
             // convert in PDF
             try {
                 $html2pdf = new Html2Pdf($cetak['surat']['orientasi'], $cetak['surat']['ukuran'], 'en', true, 'UTF-8', $margin_cm_to_mm);
+                // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
+                $html2pdf->getSecurityService()->resetAllowedHosts();
                 $html2pdf->setTestTdInOnePage(true);
                 $html2pdf->setDefaultFont(underscore(setting('font_surat'), true, true));
                 $html2pdf->writeHTML($logo_qrcode);
@@ -634,6 +636,8 @@ class Surat extends Admin_Controller
             // convert in PDF
             try {
                 $html2pdf = new Html2Pdf($cetak['surat']['orientasi'], $cetak['surat']['ukuran'], 'en', true, 'UTF-8', $margin_cm_to_mm);
+                // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
+                $html2pdf->getSecurityService()->resetAllowedHosts();
                 $html2pdf->setTestTdInOnePage(false);
                 $html2pdf->setDefaultFont(underscore(setting('font_surat'), true, true));
                 $html2pdf->writeHTML($isi_cetak);

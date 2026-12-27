@@ -10,6 +10,7 @@ use DOMElement;
 use Exception;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Helper\Escaper\XLSX;
+use OpenSpout\Reader\Exception\InvalidValueException;
 use OpenSpout\Reader\XLSX\Manager\SharedStringsManager;
 use OpenSpout\Reader\XLSX\Manager\StyleManagerInterface;
 
@@ -35,8 +36,6 @@ final readonly class CellValueFormatter
     public const XML_NODE_VALUE = 'v';
     public const XML_NODE_INLINE_STRING_VALUE = 't';
     public const XML_NODE_FORMULA = 'f';
-    public const XML_NODE_INLINE_STRING = 'is';
-    public const XML_NODE_RICH_TEXT_RUN = 'r';
 
     /**
      * Definition of XML attributes used to parse data.
@@ -95,26 +94,16 @@ final readonly class CellValueFormatter
         if ('' === $cellType) {
             $cellType = self::CELL_TYPE_NUMERIC;
         }
-        $vNode = $node->getElementsByTagName(self::XML_NODE_VALUE)->item(0);
-        // for cell types having a "v" tag containing the value.
-        // if not, the value is an empty string.
-        $vNodeValue = (string) $vNode?->nodeValue;
+        $vNodeValue = $this->getVNodeValue($node);
 
         $fNodeValue = $node->getElementsByTagName(self::XML_NODE_FORMULA)->item(0)?->nodeValue;
         if (null !== $fNodeValue) {
-            // A formula without cached result (not calculated by the application that wrote the file)
-            // has no computed value. An empty "v" is only a result for formulas returning a string.
-            $hasCachedResult = self::CELL_TYPE_INLINE_STRING === $cellType
-                || '' !== $vNodeValue
-                || (null !== $vNode && self::CELL_TYPE_STR === $cellType);
-            $computedValue = $hasCachedResult
-                ? $this->formatRawValueForCellType($cellType, $node, $vNodeValue)
-                : null;
+            $computedValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
 
             return new Cell\FormulaCell(
                 '='.$fNodeValue,
-                $computedValue instanceof Cell\ErrorCell ? null : $computedValue,
                 null,
+                $computedValue instanceof Cell\ErrorCell ? null : $computedValue
             );
         }
 
@@ -132,6 +121,20 @@ final readonly class CellValueFormatter
     }
 
     /**
+     * Returns the cell's string value from a node's nested value node.
+     *
+     * @return string The value associated with the cell
+     */
+    private function getVNodeValue(DOMElement $node): string
+    {
+        // for cell types having a "v" tag containing the value.
+        // if not, the returned value should be empty string.
+        $vNode = $node->getElementsByTagName(self::XML_NODE_VALUE)->item(0);
+
+        return (string) $vNode?->nodeValue;
+    }
+
+    /**
      * Returns the cell String value where string is inline.
      *
      * @return string The value associated with the cell
@@ -144,18 +147,7 @@ final readonly class CellValueFormatter
 
         $cellValue = '';
         for ($i = 0; $i < $tNodes->count(); ++$i) {
-            $tNode = $tNodes->item($i);
-
-            // only the <t> nodes of <is> or of a rich text run <r> hold the value:
-            // the ones of the pronunciation (<rPh>) must be skipped, as done for shared strings
-            $parentNode = $tNode->parentNode;
-            \assert(null !== $parentNode);
-            $parentTagName = $parentNode->localName;
-            if (self::XML_NODE_INLINE_STRING !== $parentTagName && self::XML_NODE_RICH_TEXT_RUN !== $parentTagName) {
-                continue;
-            }
-
-            $nodeValue = $tNode->nodeValue;
+            $nodeValue = $tNodes->item($i)->nodeValue;
             \assert(null !== $nodeValue);
             $cellValue .= $this->escaper->unescape($nodeValue);
         }
@@ -185,7 +177,9 @@ final readonly class CellValueFormatter
      */
     private function formatStrCellValue(string $nodeValue): string
     {
-        return $this->escaper->unescape($nodeValue);
+        $escapedCellValue = trim($nodeValue);
+
+        return $this->escaper->unescape($escapedCellValue);
     }
 
     /**
@@ -194,7 +188,7 @@ final readonly class CellValueFormatter
      *
      * @param int $cellStyleId 0 being the default style
      */
-    private function formatNumericCellValue(float|int|string $nodeValue, int $cellStyleId): Cell\ErrorCell|DateInterval|DateTimeImmutable|float|int|string
+    private function formatNumericCellValue(float|int|string $nodeValue, int $cellStyleId): DateInterval|DateTimeImmutable|float|int|string
     {
         // Numeric values can represent numbers as well as timestamps.
         // We need to look at the style of the cell to determine whether it is one or the other.
@@ -205,15 +199,9 @@ final readonly class CellValueFormatter
         } elseif ($this->styleManager->shouldFormatNumericValueAsDate($cellStyleId)) {
             $cellValue = $this->formatExcelTimestampValue((float) $nodeValue, $cellStyleId);
         } else {
-            $cellValue = $nodeValue;
-            if (\is_string($nodeValue)) {
-                $cellValue = (float) $nodeValue;
-            }
-            if ($nodeValue < PHP_INT_MAX && $nodeValue > PHP_INT_MIN) {
-                $nodeIntValue = (int) $nodeValue;
-                $nodeFloatValue = (float) $nodeValue;
-                $cellValue = ((float) $nodeIntValue === $nodeFloatValue) ? $nodeIntValue : $nodeFloatValue;
-            }
+            $nodeIntValue = (int) $nodeValue;
+            $nodeFloatValue = (float) $nodeValue;
+            $cellValue = ((float) $nodeIntValue === $nodeFloatValue) ? $nodeIntValue : $nodeFloatValue;
         }
 
         return $cellValue;
@@ -221,16 +209,12 @@ final readonly class CellValueFormatter
 
     private function formatExcelDateIntervalValue(float $nodeValue, string $excelFormat): DateInterval|string
     {
+        $dateInterval = DateIntervalFormatHelper::createDateIntervalFromHours($nodeValue);
         if ($this->shouldFormatDates) {
-            $dateInterval = DateIntervalFormatHelper::createDateIntervalFromHours(
-                $nodeValue,
-                DateIntervalFormatHelper::getNumDecimals($excelFormat),
-            );
-
             return DateIntervalFormatHelper::formatDateInterval($dateInterval, $excelFormat);
         }
 
-        return DateIntervalFormatHelper::createDateIntervalFromHours($nodeValue);
+        return $dateInterval;
     }
 
     /**
@@ -241,12 +225,14 @@ final readonly class CellValueFormatter
      *
      * @param int $cellStyleId 0 being the default style
      *
+     * @throws InvalidValueException If the value is not a valid timestamp
+     *
      * @see ECMA-376 Part 1 - §18.17.4
      */
-    private function formatExcelTimestampValue(float $nodeValue, int $cellStyleId): Cell\ErrorCell|DateTimeImmutable|string
+    private function formatExcelTimestampValue(float $nodeValue, int $cellStyleId): DateTimeImmutable|string
     {
         if (!$this->isValidTimestampValue($nodeValue)) {
-            return new Cell\ErrorCell((string) $nodeValue);
+            throw new InvalidValueException((string) $nodeValue);
         }
 
         return $this->formatExcelTimestampValueAsDateTimeValue($nodeValue, $cellStyleId);
@@ -293,7 +279,9 @@ final readonly class CellValueFormatter
         $dateObj = DateTimeImmutable::createFromFormat('|Y-m-d', $baseDate);
         \assert(false !== $dateObj);
         $dateObj = $dateObj->modify($daysSign.$daysSinceBaseDate.'days');
+        \assert(false !== $dateObj);
         $dateObj = $dateObj->modify($secondsSign.$secondsRemainder.'seconds');
+        \assert(false !== $dateObj);
 
         if ($this->shouldFormatDates) {
             $styleNumberFormatCode = $this->styleManager->getNumberFormatCode($cellStyleId);

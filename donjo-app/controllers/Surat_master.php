@@ -1771,6 +1771,8 @@ class Surat_master extends Admin_Controller
         try {
 
             $html2pdf = new Html2Pdf($this->request['orientasi'], $this->request['ukuran'], 'en', true, 'UTF-8', $margins);
+            // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
+            $html2pdf->getSecurityService()->resetAllowedHosts();
 
             $html2pdf->pdf->SetTitle($this->request['nama'] . ' (Pratinjau)');
 

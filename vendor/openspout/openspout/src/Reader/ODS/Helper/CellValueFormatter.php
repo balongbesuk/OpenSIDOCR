@@ -81,18 +81,16 @@ final readonly class CellValueFormatter
      *
      * @see http://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#refTable13
      *
-     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
-     *
      * @return bool|DateInterval|DateTimeImmutable|float|int|string The value associated with the cell, empty string if cell's type is void/undefined
      *
      * @throws InvalidValueException If the node value is not valid
      */
-    public function extractAndFormatNodeValue(DOMElement $node, int &$numRepeatedSpacesLeft): bool|DateInterval|DateTimeImmutable|float|int|string
+    public function extractAndFormatNodeValue(DOMElement $node): bool|DateInterval|DateTimeImmutable|float|int|string
     {
         $cellType = $node->getAttribute(self::XML_ATTRIBUTE_TYPE);
 
         return match ($cellType) {
-            self::CELL_TYPE_STRING => $this->formatStringCellValue($node, $numRepeatedSpacesLeft),
+            self::CELL_TYPE_STRING => $this->formatStringCellValue($node),
             self::CELL_TYPE_FLOAT => $this->formatFloatCellValue($node),
             self::CELL_TYPE_BOOLEAN => $this->formatBooleanCellValue($node),
             self::CELL_TYPE_DATE => $this->formatDateCellValue($node),
@@ -106,16 +104,15 @@ final readonly class CellValueFormatter
     /**
      * Returns the cell String value.
      *
-     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
-     *
      * @return string The value associated with the cell
      */
-    private function formatStringCellValue(DOMElement $node, int &$numRepeatedSpacesLeft): string
+    private function formatStringCellValue(DOMElement $node): string
     {
         $pNodeValues = [];
+        $pNodes = $node->getElementsByTagName(self::XML_NODE_P);
 
-        foreach ($this->getParagraphs($node) as $pNode) {
-            $pNodeValues[] = $this->extractTextValueFromNode($pNode, $numRepeatedSpacesLeft);
+        foreach ($pNodes as $pNode) {
+            $pNodeValues[] = $this->extractTextValueFromNode($pNode);
         }
 
         $escapedCellValue = implode("\n", $pNodeValues);
@@ -145,8 +142,7 @@ final readonly class CellValueFormatter
      */
     private function formatBooleanCellValue(DOMElement $node): bool
     {
-        // the attribute holds an xsd:boolean, so it can be "true", "false", "1" or "0"
-        return filter_var($node->getAttribute(self::XML_ATTRIBUTE_BOOLEAN_VALUE), FILTER_VALIDATE_BOOLEAN);
+        return (bool) $node->getAttribute(self::XML_ATTRIBUTE_BOOLEAN_VALUE);
     }
 
     /**
@@ -163,7 +159,8 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $cellValue = $this->getFormattedText($node, self::XML_ATTRIBUTE_DATE_VALUE);
+            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
+            $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
         } else {
             // otherwise, get it from the "date-value" attribute
             $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_DATE_VALUE);
@@ -194,61 +191,20 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $cellValue = $this->getFormattedText($node, self::XML_ATTRIBUTE_TIME_VALUE);
+            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
+            $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
         } else {
             // otherwise, get it from the "time-value" attribute
             $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_TIME_VALUE);
 
             try {
-                $cellValue = $this->createDateInterval($nodeValue);
+                $cellValue = new DateInterval($nodeValue);
             } catch (Exception $previous) {
                 throw new InvalidValueException($nodeValue, '', 0, $previous);
             }
         }
 
         return $cellValue;
-    }
-
-    /**
-     * Creates a DateInterval from an XML duration, which can have a leading minus sign
-     * and fractional seconds (e.g. "-PT26H00M00.25S"): the DateInterval constructor supports neither.
-     *
-     * @throws Exception If the duration is invalid
-     */
-    private function createDateInterval(string $duration): DateInterval
-    {
-        $isNegative = str_starts_with($duration, '-');
-        if ($isNegative) {
-            $duration = substr($duration, 1);
-        }
-
-        $microseconds = 0;
-        if (1 === preg_match('/^(.*\d)(\.\d+)S$/', $duration, $matches)) {
-            $duration = $matches[1].'S';
-            $microseconds = (int) round((float) $matches[2] * 1_000_000);
-        }
-
-        $interval = new DateInterval($duration);
-        $interval->invert = (int) $isNegative;
-
-        // Bubble up the rounding gain, as LibreOffice can write 26 hours as "PT25H59M59.999999997S"
-        if (1_000_000 === $microseconds) {
-            $microseconds = 0;
-            ++$interval->s;
-            if (60 === $interval->s) {
-                $interval->s = 0;
-                ++$interval->i;
-            }
-            if (60 === $interval->i) {
-                $interval->i = 0;
-                ++$interval->h;
-            }
-        }
-
-        // DateInterval truncates to whole microseconds: without the added half, 0.000249 would become 0.000248
-        $interval->f = ($microseconds + 0.5) / 1_000_000;
-
-        return $interval;
     }
 
     /**
@@ -275,43 +231,7 @@ final readonly class CellValueFormatter
         return $this->formatFloatCellValue($node);
     }
 
-    /**
-     * Returns the text shown in the cell. This text is optional, so use the raw value of the attribute without it.
-     */
-    private function getFormattedText(DOMElement $node, string $valueAttribute): string
-    {
-        $paragraphs = $this->getParagraphs($node);
-
-        return [] === $paragraphs ? $node->getAttribute($valueAttribute) : $paragraphs[0]->textContent;
-    }
-
-    /**
-     * Returns the "p" nodes with the text of the cell.
-     * The cell can also contain a comment or a drawing, and their "p" nodes are not a part of its value:
-     * <table:table-cell office:value-type="string">
-     *   <office:annotation><text:p>The comment</text:p></office:annotation>
-     *   <text:p>The value</text:p>
-     * </table:table-cell>.
-     *
-     * @return list<DOMElement>
-     */
-    private function getParagraphs(DOMElement $node): array
-    {
-        $paragraphs = [];
-
-        foreach ($node->childNodes as $childNode) {
-            if ($childNode instanceof DOMElement && self::XML_NODE_P === $childNode->localName) {
-                $paragraphs[] = $childNode;
-            }
-        }
-
-        return $paragraphs;
-    }
-
-    /**
-     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
-     */
-    private function extractTextValueFromNode(DOMNode $pNode, int &$numRepeatedSpacesLeft): string
+    private function extractTextValueFromNode(DOMNode $pNode): string
     {
         $textValue = '';
 
@@ -319,9 +239,9 @@ final readonly class CellValueFormatter
             if ($childNode instanceof DOMText) {
                 $textValue .= $childNode->nodeValue;
             } elseif ($this->isWhitespaceNode($childNode->nodeName) && $childNode instanceof DOMElement) {
-                $textValue .= $this->transformWhitespaceNode($childNode, $numRepeatedSpacesLeft);
+                $textValue .= $this->transformWhitespaceNode($childNode);
             } elseif (self::XML_NODE_TEXT_A === $childNode->nodeName || self::XML_NODE_TEXT_SPAN === $childNode->nodeName) {
-                $textValue .= $this->extractTextValueFromNode($childNode, $numRepeatedSpacesLeft);
+                $textValue .= $this->extractTextValueFromNode($childNode);
             }
         }
 
@@ -349,26 +269,15 @@ final readonly class CellValueFormatter
      *
      * @see https://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#__RefHeading__1415200_253892949
      *
-     * @param DOMElement $node                  The XML node representing a whitespace
-     * @param int        $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
+     * @param DOMElement $node The XML node representing a whitespace
      *
      * @return string The corresponding whitespace value
      */
-    private function transformWhitespaceNode(DOMElement $node, int &$numRepeatedSpacesLeft): string
+    private function transformWhitespaceNode(DOMElement $node): string
     {
-        $whitespace = self::WHITESPACE_XML_NODES[$node->nodeName];
-        $countAttribute = $node->getAttribute(self::XML_ATTRIBUTE_C);
+        $countAttribute = $node->getAttribute(self::XML_ATTRIBUTE_C); // only defined for "<text:s>"
+        $numWhitespaces = '' !== $countAttribute ? (int) $countAttribute : 1;
 
-        // The count is only defined for "<text:s>"
-        if (self::XML_NODE_TEXT_S !== $node->nodeName || '' === $countAttribute) {
-            return $whitespace;
-        }
-
-        // The count comes from the file and can't be trusted: a tiny file could otherwise exhaust the memory.
-        // The limit is shared by the whole row, as a row can contain any number of "<text:s>" nodes.
-        $numSpaces = max(0, min((int) $countAttribute, $numRepeatedSpacesLeft));
-        $numRepeatedSpacesLeft -= $numSpaces;
-
-        return str_repeat($whitespace, $numSpaces);
+        return str_repeat(self::WHITESPACE_XML_NODES[$node->nodeName], $numWhitespaces);
     }
 }

@@ -14,16 +14,16 @@ use ReflectionMethod;
 final class XMLProcessor
 {
     // Node types
-    public const int NODE_TYPE_START = XMLReader::ELEMENT;
-    public const int NODE_TYPE_END = XMLReader::END_ELEMENT;
+    public const NODE_TYPE_START = XMLReader::ELEMENT;
+    public const NODE_TYPE_END = XMLReader::END_ELEMENT;
 
     // Keys associated to reflection attributes to invoke a callback
-    public const string CALLBACK_REFLECTION_METHOD = 'reflectionMethod';
-    public const string CALLBACK_REFLECTION_OBJECT = 'reflectionObject';
+    public const CALLBACK_REFLECTION_METHOD = 'reflectionMethod';
+    public const CALLBACK_REFLECTION_OBJECT = 'reflectionObject';
 
     // Values returned by the callbacks to indicate what the processor should do next
-    public const int PROCESSING_CONTINUE = 1;
-    public const int PROCESSING_STOP = 2;
+    public const PROCESSING_CONTINUE = 1;
+    public const PROCESSING_STOP = 2;
 
     /** @var XMLReader The XMLReader object that will help read sheet's XML data */
     private readonly XMLReader $xmlReader;
@@ -56,12 +56,9 @@ final class XMLProcessor
      * Resumes the reading of the XML file where it was left off.
      * Stops whenever a callback indicates that reading should stop or at the end of the file.
      *
-     * @return bool TRUE if a callback stopped the reading, FALSE if there was nothing left to read
-     *              (end of the file, or the reader cannot read any further)
-     *
      * @throws XMLProcessingException
      */
-    public function readUntilStopped(): bool
+    public function readUntilStopped(): void
     {
         while ($this->xmlReader->read()) {
             $nodeType = $this->xmlReader->nodeType;
@@ -75,12 +72,10 @@ final class XMLProcessor
 
                 if (self::PROCESSING_STOP === $callbackResponse) {
                     // stop reading
-                    return true;
+                    break;
                 }
             }
         }
-
-        return false;
     }
 
     /**
@@ -109,9 +104,7 @@ final class XMLProcessor
         $callbackObject = $callback[0];
         $callbackMethodName = $callback[1];
         $reflectionMethod = new ReflectionMethod($callbackObject, $callbackMethodName);
-        if (\PHP_VERSION_ID < 80500) {
-            $reflectionMethod->setAccessible(true);
-        }
+        $reflectionMethod->setAccessible(true);
 
         return [
             self::CALLBACK_REFLECTION_METHOD => $reflectionMethod,

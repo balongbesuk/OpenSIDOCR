@@ -2,8 +2,7 @@
 
 namespace Spipu\Html2Pdf\Tests;
 
-use PHPUnit\Framework\Attributes\DataProvider;
-use Spipu\Html2Pdf\Tests\TestCase\CssConverterTestCase;
+use Spipu\Html2Pdf\Tests\CrossVersionCompatibility\CssConverterTestCase;
 
 /**
  * Class CssConverterTest
@@ -14,16 +13,17 @@ class CssConverterTest extends CssConverterTestCase
      * @param string $css
      * @param string $old
      * @param array  $expected
+     *
+     * @dataProvider convertToMMProvider
      */
-    #[DataProvider('convertToMMProvider')]
-    public function testConvertToMM($css, $old, $expected): void
+    public function testConvertToMM($css, $old, $expected)
     {
         $result = $this->cssConverter->convertToMM($css, $old);
 
         $this->assertEquals($expected, $result);
     }
 
-    public static function convertToMMProvider()
+    public function convertToMMProvider()
     {
         return array(
             array('100mm', null, 100),
@@ -39,9 +39,10 @@ class CssConverterTest extends CssConverterTestCase
     /**
      * @param string $css
      * @param array  $expected
+     *
+     * @dataProvider convertToRadiusProvider
      */
-    #[DataProvider('convertToRadiusProvider')]
-    public function testConvertToRadius($css, $expected): void
+    public function testConvertToRadius($css, $expected)
     {
         $result = $this->cssConverter->convertToRadius($css);
 
@@ -52,7 +53,7 @@ class CssConverterTest extends CssConverterTestCase
         }
     }
 
-    public static function convertToRadiusProvider()
+    public function convertToRadiusProvider()
     {
         return array(
             array('100mm',           array(100)),
@@ -67,9 +68,10 @@ class CssConverterTest extends CssConverterTestCase
      * @param string  $css
      * @param boolean $expectedRes
      * @param array   $expectedColor
+     *
+     * @dataProvider convertToColorProvider
      */
-    #[DataProvider('convertToColorProvider')]
-    public function testConvertToColor($css, $expectedRes, $expectedColor): void
+    public function testConvertToColor($css, $expectedRes, $expectedColor)
     {
         $res = true;
         $resultColor = $this->cssConverter->convertToColor($css, $res);
@@ -86,7 +88,7 @@ class CssConverterTest extends CssConverterTestCase
         }
     }
 
-    public static function convertToColorProvider()
+    public function convertToColorProvider()
     {
         return array(
             array('transparent',              true,  array(null, null, null)),

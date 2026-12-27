@@ -109,11 +109,6 @@ class StyleManager implements StyleManagerInterface
 
         $styleAttributes = $stylesAttributes[$styleId];
         $numFmtId = $styleAttributes[self::XML_ATTRIBUTE_NUM_FMT_ID];
-
-        if (null === $numFmtId) {
-            return '';
-        }
-
         \assert(\is_int($numFmtId));
 
         if ($this->isNumFmtIdBuiltInDateFormat($numFmtId)) {
@@ -313,18 +308,10 @@ class StyleManager implements StyleManagerInterface
         $formatCode = preg_replace('/"[^"]+"/', '', $formatCode);
         \assert(null !== $formatCode);
 
-        // Scientific notation formats (e.g. "0.00E+00" or "0,00E+00") use an exponent code:
-        // "E" or "e", optionally followed by "+" or "-" and digit placeholders ("0", "#" or "?").
-        // Remove it, as it must not be mistaken for the "e" date format character (era year).
-        // @see ECMA-376 Part 1 §18.8.30 - "Currency, percentages, and scientific notation"
-        $formatCode = preg_replace('/(?<!\\\)[eE][+-]?[0#?]+/', '', $formatCode);
-        \assert(null !== $formatCode);
-
         // custom date formats contain specific characters to represent the date:
-        // e - yy - m - d - h - s - aaa
-        // and all of their variants (yyyy - mm - dd - aaaa...)
-        // "aaa" and "aaaa" are the day of the week; a shorter run of "a" is not a date code.
-        $dateFormatCharacters = ['e', 'yy', 'm', 'd', 'h', 's', 'aaa'];
+        // e - yy - m - d - h - s
+        // and all of their variants (yyyy - mm - dd...)
+        $dateFormatCharacters = ['e', 'yy', 'm', 'd', 'h', 's'];
 
         $hasFoundDateFormatCharacter = false;
         foreach ($dateFormatCharacters as $dateFormatCharacter) {

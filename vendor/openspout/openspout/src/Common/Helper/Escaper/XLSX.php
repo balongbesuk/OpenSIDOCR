@@ -7,100 +7,19 @@ namespace OpenSpout\Common\Helper\Escaper;
 /**
  * @internal
  */
-final readonly class XLSX implements EscaperInterface
+final class XLSX implements EscaperInterface
 {
-    /**
-     * Regex pattern to detect control characters that need to be escaped.
-     */
-    private const string escapableControlCharactersPattern
-        = '[\x00-\x08'
-        // skipping "\t" (0x9) and "\n" (0xA)
-        // "\r" (0xD) is escaped: a literal carriage return in the XML is read back as "\n"
-        .'\x0B-\x1F]'
-    ;
+    /** @var bool Whether the escaper has already been initialized */
+    private bool $isAlreadyInitialized = false;
 
-    /**
-     * Map containing control characters to be escaped (key) and their escaped value (value).
-     */
-    private const array controlCharactersEscapingMap = [
-        '_x0000_' => "\x00",
-        '_x0001_' => "\x01",
-        '_x0002_' => "\x02",
-        '_x0003_' => "\x03",
-        '_x0004_' => "\x04",
-        '_x0005_' => "\x05",
-        '_x0006_' => "\x06",
-        '_x0007_' => "\x07",
-        '_x0008_' => "\x08",
-        '_x000B_' => "\x0B",
-        '_x000C_' => "\x0C",
-        '_x000D_' => "\x0D",
-        '_x000E_' => "\x0E",
-        '_x000F_' => "\x0F",
-        '_x0010_' => "\x10",
-        '_x0011_' => "\x11",
-        '_x0012_' => "\x12",
-        '_x0013_' => "\x13",
-        '_x0014_' => "\x14",
-        '_x0015_' => "\x15",
-        '_x0016_' => "\x16",
-        '_x0017_' => "\x17",
-        '_x0018_' => "\x18",
-        '_x0019_' => "\x19",
-        '_x001A_' => "\x1A",
-        '_x001B_' => "\x1B",
-        '_x001C_' => "\x1C",
-        '_x001D_' => "\x1D",
-        '_x001E_' => "\x1E",
-        '_x001F_' => "\x1F",
-        '_xFFFE_' => "\u{FFFE}",
-        '_xFFFF_' => "\u{FFFF}",
-    ];
+    /** @var string Regex pattern to detect control characters that need to be escaped */
+    private string $escapableControlCharactersPattern;
 
-    /**
-     * Map containing control characters to be escaped (value) and their escaped value (key).
-     */
-    private const array controlCharactersEscapingReverseMap = [
-        "\x00" => '_x0000_',
-        "\x01" => '_x0001_',
-        "\x02" => '_x0002_',
-        "\x03" => '_x0003_',
-        "\x04" => '_x0004_',
-        "\x05" => '_x0005_',
-        "\x06" => '_x0006_',
-        "\x07" => '_x0007_',
-        "\x08" => '_x0008_',
-        "\x0B" => '_x000B_',
-        "\x0C" => '_x000C_',
-        "\x0D" => '_x000D_',
-        "\x0E" => '_x000E_',
-        "\x0F" => '_x000F_',
-        "\x10" => '_x0010_',
-        "\x11" => '_x0011_',
-        "\x12" => '_x0012_',
-        "\x13" => '_x0013_',
-        "\x14" => '_x0014_',
-        "\x15" => '_x0015_',
-        "\x16" => '_x0016_',
-        "\x17" => '_x0017_',
-        "\x18" => '_x0018_',
-        "\x19" => '_x0019_',
-        "\x1A" => '_x001A_',
-        "\x1B" => '_x001B_',
-        "\x1C" => '_x001C_',
-        "\x1D" => '_x001D_',
-        "\x1E" => '_x001E_',
-        "\x1F" => '_x001F_',
-    ];
+    /** @var string[] Map containing control characters to be escaped (key) and their escaped value (value) */
+    private array $controlCharactersEscapingMap;
 
-    /**
-     * Noncharacters U+FFFE and U+FFFF are not allowed in XML, so they get the same
-     * _xHHHH_ escaping as control characters. Otherwise the file cannot be parsed.
-     */
-    private const array nonCharactersEscapingReverseMap = [
-        "\u{FFFE}" => '_xFFFE_',
-        "\u{FFFF}" => '_xFFFF_',
-    ];
+    /** @var string[] Map containing control characters to be escaped (value) and their escaped value (key) */
+    private array $controlCharactersEscapingReverseMap;
 
     /**
      * Escapes the given string to make it compatible with XLSX.
@@ -111,30 +30,13 @@ final readonly class XLSX implements EscaperInterface
      */
     public function escape(string $string): string
     {
+        $this->initIfNeeded();
+
         $escapedString = $this->escapeControlCharacters($string);
 
-        // @NOTE: Using ENT_COMPAT to encode '<', '>', '&' as well as double
-        //        quotes (needed because this writer emits XML attribute values
-        //        that are double-quoted). An apostrophe does not need escaping
-        //        inside a double-quoted attribute (or in text content), and
-        //        Microsoft Excel writes it literally in sheet names while it
-        //        must repair files where the apostrophe is entity-encoded
-        //        as `&#039;` (see OpenSpout issue #299). Other writers that emit
-        //        single-quoted attribute values would need to escape it.
-        return htmlspecialchars($escapedString, ENT_COMPAT, 'UTF-8');
-    }
-
-    /**
-     * Escapes the given string like escape(), but keeps carriage returns as they are.
-     * This is for formulas and document properties, where "_x000D_" is not decoded.
-     *
-     * @param string $string The string to escape
-     *
-     * @return string The escaped string
-     */
-    public function escapeExceptCarriageReturns(string $string): string
-    {
-        return implode("\r", array_map($this->escape(...), explode("\r", $string)));
+        // @NOTE: Using ENT_QUOTES as XML entities ('<', '>', '&') as well as
+        //        single/double quotes (for XML attributes) need to be encoded.
+        return htmlspecialchars($escapedString, ENT_QUOTES, 'UTF-8');
     }
 
     /**
@@ -146,19 +48,49 @@ final readonly class XLSX implements EscaperInterface
      */
     public function unescape(string $string): string
     {
+        $this->initIfNeeded();
+
         // ==============
         // =   WARNING  =
         // ==============
         // It is assumed that the given string has already had its XML entities decoded.
         // This is true if the string is coming from a DOMNode (as DOMNode already decode XML entities on creation).
-        // Therefore, there is no need to call "htmlspecialchars_decode()".
+        // Therefore there is no need to call "htmlspecialchars_decode()".
         return $this->unescapeControlCharacters($string);
     }
 
-    /*
+    /**
+     * Initializes the control characters if not already done.
+     */
+    private function initIfNeeded(): void
+    {
+        if (!$this->isAlreadyInitialized) {
+            $this->escapableControlCharactersPattern = $this->getEscapableControlCharactersPattern();
+            $this->controlCharactersEscapingMap = $this->getControlCharactersEscapingMap();
+            $this->controlCharactersEscapingReverseMap = array_flip($this->controlCharactersEscapingMap);
+
+            $this->isAlreadyInitialized = true;
+        }
+    }
+
+    /**
+     * @return string Regex pattern containing all escapable control characters
+     */
+    private function getEscapableControlCharactersPattern(): string
+    {
+        // control characters values are from 0 to 1F (hex values) in the ASCII table
+        // some characters should not be escaped though: "\t", "\r" and "\n".
+        return '[\x00-\x08'.
+                // skipping "\t" (0x9) and "\n" (0xA)
+                '\x0B-\x0C'.
+                // skipping "\r" (0xD)
+                '\x0E-\x1F]';
+    }
+
+    /**
      * Builds the map containing control characters to be escaped
      * mapped to their escaped values.
-     * "\t" and "\n" do not need to be escaped.
+     * "\t", "\r" and "\n" don't need to be escaped.
      *
      * NOTE: the logic has been adapted from the XlsxWriter library (BSD License)
      *
@@ -166,7 +98,6 @@ final readonly class XLSX implements EscaperInterface
      *
      * @return string[]
      */
-    /*
     private function getControlCharactersEscapingMap(): array
     {
         $controlCharactersEscapingMap = [];
@@ -183,7 +114,6 @@ final readonly class XLSX implements EscaperInterface
 
         return $controlCharactersEscapingMap;
     }
-    */
 
     /**
      * Converts PHP control characters from the given string to OpenXML escaped control characters.
@@ -200,15 +130,15 @@ final readonly class XLSX implements EscaperInterface
      */
     private function escapeControlCharacters(string $string): string
     {
-        $escapedString = strtr($this->escapeEscapeCharacter($string), self::nonCharactersEscapingReverseMap);
+        $escapedString = $this->escapeEscapeCharacter($string);
 
         // if no control characters
-        if (1 !== preg_match('/'.self::escapableControlCharactersPattern.'/', $escapedString)) {
+        if (1 !== preg_match("/{$this->escapableControlCharactersPattern}/", $escapedString)) {
             return $escapedString;
         }
 
-        return preg_replace_callback('/('.self::escapableControlCharactersPattern.')/', static function ($matches): string {
-            return self::controlCharactersEscapingReverseMap[$matches[0]];
+        return preg_replace_callback("/({$this->escapableControlCharactersPattern})/", function ($matches) {
+            return $this->controlCharactersEscapingReverseMap[$matches[0]];
         }, $escapedString);
     }
 
@@ -221,8 +151,7 @@ final readonly class XLSX implements EscaperInterface
      */
     private function escapeEscapeCharacter(string $string): string
     {
-        // The last underscore can also start the next escape, as in _x0041_x0007_.
-        return preg_replace('/_(?=x[0-9A-Fa-f]{4}_)/', '_x005F_', $string);
+        return preg_replace('/_(x[\dA-F]{4})_/', '_x005F_$1_', $string);
     }
 
     /**
@@ -240,14 +169,9 @@ final readonly class XLSX implements EscaperInterface
      */
     private function unescapeControlCharacters(string $string): string
     {
-        // every pattern below contains "_x": nothing can match without it
-        if (!str_contains($string, '_x')) {
-            return $string;
-        }
-
         $unescapedString = $string;
 
-        foreach (self::controlCharactersEscapingMap as $escapedCharValue => $charValue) {
+        foreach ($this->controlCharactersEscapingMap as $escapedCharValue => $charValue) {
             // only unescape characters that don't contain the escaped escape character for now
             $unescapedString = preg_replace("/(?<!_x005F)({$escapedCharValue})/", $charValue, $unescapedString);
         }
@@ -264,11 +188,6 @@ final readonly class XLSX implements EscaperInterface
      */
     private function unescapeEscapeCharacter(string $string): string
     {
-        // the pattern below needs "_x005F"
-        if (!str_contains($string, '_x005F')) {
-            return $string;
-        }
-
-        return preg_replace('/_x005F(_x[0-9A-Fa-f]{4})(?=_)/', '$1', $string);
+        return preg_replace('/_x005F(_x[\dA-F]{4}_)/', '$1', $string);
     }
 }

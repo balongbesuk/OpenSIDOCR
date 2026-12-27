@@ -7,18 +7,17 @@
  *
  * @package   Html2pdf
  * @author    Laurent MINGUET <webmaster@html2pdf.fr>
- * @copyright 2008-2026 Laurent MINGUET
+ * @copyright 2025 Laurent MINGUET
  */
 
 namespace Spipu\Html2Pdf\Tests;
 
-use PHPUnit\Framework\TestCase;
-use Spipu\Html2Pdf\Tests\TestCase\AbstractTestCase;
+use PHPUnit_Framework_TestCase;
 
 /**
  * Class ExamplesTest
  */
-class ExamplesTest extends TestCase
+class ExamplesTest extends PHPUnit_Framework_TestCase
 {
     /**
      * Launch a example
@@ -28,7 +27,7 @@ class ExamplesTest extends TestCase
      * @return void
      * @throws \Exception
      */
-    protected function launchExample($example): void
+    protected function launchExample($example)
     {
         $filename = dirname(dirname(__FILE__)).'/examples/'.$example.'.php';
         if (!is_file($filename)) {
@@ -55,19 +54,6 @@ class ExamplesTest extends TestCase
         $replace = 'return $html2pdf->output(\'test.pdf\', \'S\');';
         $content = preg_replace($regexp, $replace, $content);
 
-        // fixed generation date and time, set just after the creation of the Html2Pdf object
-        $content = preg_replace(
-            '/(\$html2pdf\s*=\s*new Html2Pdf\([^;]*\);)/',
-            '$1 $html2pdf->setGenerationDateTime(new \DateTimeImmutable(\'' . AbstractTestCase::GENERATION_DATE_TIME . '\'));',
-            $content,
-            -1,
-            $count
-        );
-        $this->assertSame(1, $count, 'The example must create the Html2Pdf object once');
-
-        // TCPDF draws the QR code masks with rand(): a fixed seed gives the same PDF at each run
-        mt_srand(42);
-
         // execute
         $currentDir = getcwd();
         chdir($folder);
@@ -84,7 +70,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testAbout(): void
+    public function testAbout()
     {
         $this->launchExample('about');
     }
@@ -94,7 +80,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testBookmark(): void
+    public function testBookmark()
     {
         $this->launchExample('bookmark');
     }
@@ -104,19 +90,9 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testBalloon(): void
+    public function testBalloon()
     {
         $this->launchExample('balloon');
-    }
-
-    /**
-     * test: example00
-     *
-     * @return void
-     */
-    public function testExample00(): void
-    {
-        $this->launchExample('example00');
     }
 
     /**
@@ -124,7 +100,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample01(): void
+    public function testExample01()
     {
         $this->launchExample('example01');
     }
@@ -134,7 +110,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample02(): void
+    public function testExample02()
     {
         $this->launchExample('example02');
     }
@@ -144,7 +120,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample03(): void
+    public function testExample03()
     {
         $this->launchExample('example03');
     }
@@ -154,7 +130,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample04(): void
+    public function testExample04()
     {
         $this->launchExample('example04');
     }
@@ -164,7 +140,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample05(): void
+    public function testExample05()
     {
         $this->launchExample('example05');
     }
@@ -174,7 +150,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample06(): void
+    public function testExample06()
     {
         $this->launchExample('example06');
     }
@@ -184,7 +160,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample07(): void
+    public function testExample07()
     {
         $this->launchExample('example07');
     }
@@ -194,7 +170,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample08(): void
+    public function testExample08()
     {
         $this->launchExample('example08');
     }
@@ -204,7 +180,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample10(): void
+    public function testExample10()
     {
         $this->launchExample('example10');
     }
@@ -214,7 +190,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample11(): void
+    public function testExample11()
     {
         $this->launchExample('example11');
     }
@@ -224,7 +200,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample12(): void
+    public function testExample12()
     {
         $this->launchExample('example12');
     }
@@ -234,7 +210,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample13(): void
+    public function testExample13()
     {
         $this->launchExample('example13');
     }
@@ -244,7 +220,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample14(): void
+    public function testExample14()
     {
         $this->launchExample('example14');
     }
@@ -254,7 +230,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testExample15(): void
+    public function testExample15()
     {
         $this->launchExample('example15');
     }
@@ -264,7 +240,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testForms(): void
+    public function testForms()
     {
         $this->launchExample('forms');
     }
@@ -274,7 +250,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testGroups(): void
+    public function testGroups()
     {
         $this->launchExample('groups');
     }
@@ -284,7 +260,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testQrcode(): void
+    public function testQrcode()
     {
         $this->launchExample('qrcode');
     }
@@ -294,7 +270,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testRadius(): void
+    public function testRadius()
     {
         $this->launchExample('radius');
     }
@@ -304,7 +280,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testMeasure(): void
+    public function testMeasure()
     {
         $this->launchExample('measure');
     }
@@ -314,7 +290,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testSvg(): void
+    public function testSvg()
     {
         $this->launchExample('svg');
     }
@@ -324,7 +300,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testSvgTiger(): void
+    public function testSvgTiger()
     {
         $this->launchExample('svg_tiger');
     }
@@ -334,7 +310,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testSvgTree(): void
+    public function testSvgTree()
     {
         $this->launchExample('svg_tree');
     }
@@ -344,7 +320,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testTicket(): void
+    public function testTicket()
     {
         $this->launchExample('ticket');
     }
@@ -354,7 +330,7 @@ class ExamplesTest extends TestCase
      *
      * @return void
      */
-    public function testUtf8(): void
+    public function testUtf8()
     {
         $this->launchExample('utf8');
     }

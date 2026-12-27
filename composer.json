@@ -8,7 +8,7 @@
 		"sistem-informasi-desa"
 	],
 	"require": {
-		"php": "^8.4",
+		"php": "^8.2",
 		"agungsugiarto/codeigniter-datables": "1.x-dev",
 		"codeigniter/framework": "^3.1",
 		"google/apiclient": "^2.11",
@@ -16,9 +16,9 @@
 		"illuminate/pagination": "^8.79",
 		"jenssegers/blade": "^1.4",
 		"mike42/escpos-php": "^3.0",
-		"openspout/openspout": "^5.16.1",
+		"openspout/openspout": "^4.24",
 		"simplehtmldom/simplehtmldom": "^2.0@RC",
-		"spipu/html2pdf": "^5.4.0",
+		"spipu/html2pdf": "5.3.*",
 		"symfony/process": "^5.4",
 		"symfony/var-dumper": "^5.4",
 		"themes/esensi": "^2402",
@@ -32,6 +32,9 @@
 	"config": {
 		"audit": {
 			"block-insecure": false
+		},
+		"platform": {
+			"php": "8.2.0"
 		}
 	},
 	"repositories": [

@@ -24,15 +24,7 @@ final class RowIterator implements RowIteratorInterface
     public const XML_NODE_TABLE = 'table:table';
     public const XML_NODE_ROW = 'table:table-row';
     public const XML_NODE_CELL = 'table:table-cell';
-    public const XML_NODE_COVERED_CELL = 'table:covered-table-cell';
     public const MAX_COLUMNS_EXCEL = 16384;
-    public const MAX_ROWS_EXCEL = 1048576;
-
-    /**
-     * Maximum number of spaces the "text:c" attributes can expand to within a single row:
-     * it matches the maximum number of characters an Excel cell can contain.
-     */
-    public const MAX_REPEATED_SPACES_PER_ROW = 32767;
 
     /**
      * Definition of XML attribute used to parse data.
@@ -78,9 +70,6 @@ final class RowIterator implements RowIteratorInterface
     /** @var bool Whether at least one cell has been read for the row currently being processed */
     private bool $hasAlreadyReadOneCellInCurrentRow = false;
 
-    /** @var int Number of repeated spaces the row currently being processed can still expand to */
-    private int $numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
-
     public function __construct(
         Options $options,
         CellValueFormatter $cellValueFormatter,
@@ -92,8 +81,6 @@ final class RowIterator implements RowIteratorInterface
         $this->xmlProcessor = $xmlProcessor;
         $this->xmlProcessor->registerCallback(self::XML_NODE_ROW, XMLProcessor::NODE_TYPE_START, [$this, 'processRowStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_CELL, XMLProcessor::NODE_TYPE_START, [$this, 'processCellStartingNode']);
-        // Cells hidden by a merged cell still take up their column, so skipping them would shift the next cells
-        $this->xmlProcessor->registerCallback(self::XML_NODE_COVERED_CELL, XMLProcessor::NODE_TYPE_START, [$this, 'processCellStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_ROW, XMLProcessor::NODE_TYPE_END, [$this, 'processRowEndingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_TABLE, XMLProcessor::NODE_TYPE_END, [$this, 'processTableEndingNode']);
         $this->options = $options;
@@ -196,17 +183,9 @@ final class RowIterator implements RowIteratorInterface
      */
     private function readDataForNextRow(): void
     {
-        $this->currentlyProcessedRow = new Row([]);
-        $this->numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
+        $this->currentlyProcessedRow = new Row([], null);
 
-        $wasStoppedByCallback = $this->xmlProcessor->readUntilStopped();
-
-        // The XML reader may stop without error before the closing tag is found
-        // (e.g. libxml2 >= 2.15 after refusing to expand entities exceeding the amplification limit).
-        // Without this, the iterator would yield empty rows forever.
-        if (!$wasStoppedByCallback) {
-            $this->hasReachedEndOfFile = true;
-        }
+        $this->xmlProcessor->readUntilStopped();
 
         $this->rowBuffer = $this->currentlyProcessedRow;
     }
@@ -237,19 +216,15 @@ final class RowIterator implements RowIteratorInterface
         $currentNumColumnsRepeated = $this->getNumColumnsRepeatedForCurrentNode($xmlReader);
 
         // NOTE: expand() will automatically decode all XML entities of the child nodes
-        // NOTE: libxml2 >= 2.15 refuses to expand nodes whose entities exceed the amplification limit
-        $node = @$xmlReader->expand();
-        if (!$node instanceof DOMElement) {
-            $libxmlError = libxml_get_last_error();
-            $reason = false !== $libxmlError ? trim($libxmlError->message) : 'unable to expand cell node';
-
-            throw new IOException("The content.xml file is invalid and cannot be read. [{$reason}]");
-        }
+        /** @var DOMElement $node */
+        $node = $xmlReader->expand();
         $currentCell = $this->getCell($node);
 
         // process cell N only after having read cell N+1 (see below why)
         if ($this->hasAlreadyReadOneCellInCurrentRow) {
-            $this->appendLastProcessedCellToCurrentRow($this->numColumnsRepeated);
+            for ($i = 0; $i < $this->numColumnsRepeated; ++$i) {
+                $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
+            }
         }
 
         $this->hasAlreadyReadOneCellInCurrentRow = true;
@@ -266,11 +241,9 @@ final class RowIterator implements RowIteratorInterface
     {
         $isEmptyRow = $this->isEmptyRow($this->currentlyProcessedRow, $this->lastProcessedCell);
 
-        // if the fetched row is empty, and we don't want to preserve it...
+        // if the fetched row is empty and we don't want to preserve it...
         if (!$this->options->SHOULD_PRESERVE_EMPTY_ROWS && $isEmptyRow) {
-            // ... skip it, without leaving its cells in the next row
-            $this->currentlyProcessedRow = new Row([]);
-
+            // ... skip it
             return XMLProcessor::PROCESSING_CONTINUE;
         }
 
@@ -282,45 +255,21 @@ final class RowIterator implements RowIteratorInterface
         // The current count of read columns is determined by counting the values in "$this->currentlyProcessedRowData".
         // This is to avoid creating a lot of empty cells, as Excel adds a last empty "<table:table-cell>"
         // with a number-columns-repeated value equals to the number of (supported columns - used columns).
-        // In Excel, the number of supported columns is 16384, but we don't want to return rows with
+        // In Excel, the number of supported columns is 16384, but we don't want to returns rows with
         // always 16384 cells.
         if (($numCellsInCurrentlyProcessedRow + $actualNumColumnsRepeated) !== self::MAX_COLUMNS_EXCEL) {
-            $this->appendLastProcessedCellToCurrentRow($actualNumColumnsRepeated);
+            for ($i = 0; $i < $actualNumColumnsRepeated; ++$i) {
+                $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
+            }
         }
 
         // If we are processing row N and the row is repeated M times,
         // then the next row to be processed will be row (N+M).
-        // The "table:number-rows-repeated" attribute comes from the (untrusted) file, so:
-        //   - a row is always returned at least once: with M <= 0 the iterator would never read the next row;
-        //   - repetitions never go past MAX_ROWS_EXCEL: a tiny file could otherwise make us return
-        //     the same row billions of times (or overflow the integer row index).
-        // Rows actually present in the file are still all returned.
-        $numRowsLeftBeforeMax = self::MAX_ROWS_EXCEL - ($this->nextRowIndexToBeProcessed - 1);
-        $this->nextRowIndexToBeProcessed += max(1, min($this->numRowsRepeated, $numRowsLeftBeforeMax));
+        $this->nextRowIndexToBeProcessed += $this->numRowsRepeated;
 
         // at this point, we have all the data we need for the row
         // so that we can populate the buffer
         return XMLProcessor::PROCESSING_STOP;
-    }
-
-    /**
-     * Appends the last processed cell to the current row as many times as requested,
-     * without ever letting the row grow beyond MAX_COLUMNS_EXCEL cells.
-     * The "table:number-columns-repeated" attribute comes from the (untrusted) file:
-     * without this cap, a tiny file could make us allocate billions of cells.
-     */
-    private function appendLastProcessedCellToCurrentRow(int $numTimes): void
-    {
-        $cells = $this->currentlyProcessedRow->cells;
-        $numTimes = min($numTimes, self::MAX_COLUMNS_EXCEL - \count($cells));
-        if ($numTimes <= 0) {
-            return;
-        }
-
-        for ($i = 0; $i < $numTimes; ++$i) {
-            $cells[] = $this->lastProcessedCell;
-        }
-        $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
     }
 
     /**
@@ -366,7 +315,7 @@ final class RowIterator implements RowIteratorInterface
     private function getCell(DOMElement $node): Cell
     {
         try {
-            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node, $this->numRepeatedSpacesLeft);
+            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node);
             $cell = Cell::fromValue($cellValue);
         } catch (InvalidValueException $exception) {
             $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);

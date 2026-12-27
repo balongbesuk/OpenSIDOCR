@@ -7,14 +7,14 @@
  *
  * @package   Html2pdf
  * @author    Laurent MINGUET <webmaster@html2pdf.fr>
- * @copyright 2008-2026 Laurent MINGUET
+ * @copyright 2025 Laurent MINGUET
  */
 
 namespace Spipu\Html2Pdf\Parsing;
 
 use Spipu\Html2Pdf\CssConverter;
-use Spipu\Html2Pdf\FileLoader;
 use Spipu\Html2Pdf\MyPdf;
+use Spipu\Html2Pdf\Security\SecurityInterface;
 
 class Css
 {
@@ -28,7 +28,10 @@ class Css
      */
     protected $cssConverter;
 
-    private FileLoader $fileLoader;
+    /**
+     * @var SecurityInterface
+     */
+    private $security;
 
     /**
      * @var MyPdf
@@ -47,28 +50,24 @@ class Css
      * @param MyPdf $pdf
      * @param TagParser $tagParser
      * @param CssConverter $cssConverter
-     * @param FileLoader $fileLoader
+     * @param SecurityInterface $security
      */
     public function __construct(
         MyPdf $pdf,
         TagParser $tagParser,
         CssConverter $cssConverter,
-        FileLoader $fileLoader
+        SecurityInterface $security
     ) {
-        $this->fileLoader = $fileLoader;
+        $this->setSecurityService($security);
         $this->cssConverter = $cssConverter;
         $this->init();
         $this->setPdfParent($pdf);
         $this->tagParser = $tagParser;
     }
 
-    /**
-     * @param FileLoader $fileLoader
-     * @return self
-     */
-    public function setFileLoader(FileLoader $fileLoader): self
+    public function setSecurityService(SecurityInterface $security): self
     {
-        $this->fileLoader = $fileLoader;
+        $this->security = $security;
         return $this;
     }
 
@@ -1708,7 +1707,8 @@ class Css
                 $url = (string) $tmp['href'];
 
                 // get the content of the css file
-                $content = (string) $this->fileLoader->getContent($url);
+                $this->security->checkValidPath($url);
+                $content = @file_get_contents($url);
 
                 // if "http://" in the url
                 if (strpos($url, 'http://') !== false) {

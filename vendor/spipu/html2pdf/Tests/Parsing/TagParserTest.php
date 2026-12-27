@@ -7,15 +7,14 @@
  *
  * @package   Html2pdf
  * @author    Laurent MINGUET <webmaster@html2pdf.fr>
- * @copyright 2008-2026 Laurent MINGUET
+ * @copyright 2025 Laurent MINGUET
  */
 
 namespace Spipu\Html2Pdf\Tests\Parsing;
 
-use PHPUnit\Framework\Attributes\DataProvider;
 use Spipu\Html2Pdf\Exception\HtmlParsingException;
 use Spipu\Html2Pdf\Parsing\Node;
-use Spipu\Html2Pdf\Tests\TestCase\TagParserTestCase;
+use Spipu\Html2Pdf\Tests\CrossVersionCompatibility\TagParserTestCase;
 
 /**
  * Class TagParserTest
@@ -37,9 +36,10 @@ class TagParserTest extends TagParserTestCase
     /**
      * @param string $code
      * @param array  $expected
+     *
+     * @dataProvider tagAttributesProvider
      */
-    #[DataProvider('tagAttributesProvider')]
-    public function testExtractTagAttributes($code, $expected): void
+    public function testExtractTagAttributes($code, $expected)
     {
         $result = $this->parser->extractTagAttributes($code);
 
@@ -49,7 +49,7 @@ class TagParserTest extends TagParserTestCase
     /**
      * @return array
      */
-    public static function tagAttributesProvider()
+    public function tagAttributesProvider()
     {
         return array(
             array('attr=value', array('attr' => 'value')),
@@ -65,7 +65,7 @@ class TagParserTest extends TagParserTestCase
     /**
      * Test if a bad tag is detected
      */
-    public function testAnalyzeTagBadTag(): void
+    public function testAnalyzeTagBadTag()
     {
         $this->expectException(HtmlParsingException::class);
         $this->parser->analyzeTag('test');
@@ -74,7 +74,7 @@ class TagParserTest extends TagParserTestCase
     /**
      * Test basic open, close, autoclose tags
      */
-    public function testBasicTags(): void
+    public function testBasicTags()
     {
         $result = $this->parser->analyzeTag('<my_tag/>');
 
@@ -109,7 +109,7 @@ class TagParserTest extends TagParserTestCase
     /**
      * Test styles
      */
-    public function testAnalyzeAttributes(): void
+    public function testAnalyzeAttributes()
     {
         $result = $this->parser->analyzeTag('<img src="my_src" alt="my alt"/>');
         $this->assertSame('my_src', $result->getParam('src'));
@@ -155,7 +155,7 @@ class TagParserTest extends TagParserTestCase
     /**
      * Test borders
      */
-    public function testBorders(): void
+    public function testBorders()
     {
         $result = $this->parser->analyzeTag('<div border="1" bordercolor="red" />');
 
@@ -173,7 +173,7 @@ class TagParserTest extends TagParserTestCase
     /**
      * Test levels
      */
-    public function testLevels(): void
+    public function testLevels()
     {
         $result = $this->parser->analyzeTag('<basic_tag>');
         $this->assertSame(0, $result->getParam('num'));

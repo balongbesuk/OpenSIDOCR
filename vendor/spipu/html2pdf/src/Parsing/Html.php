@@ -7,7 +7,7 @@
  *
  * @package   Html2pdf
  * @author    Laurent MINGUET <webmaster@html2pdf.fr>
- * @copyright 2008-2026 Laurent MINGUET
+ * @copyright 2025 Laurent MINGUET
  */
 namespace Spipu\Html2Pdf\Parsing;
 
@@ -20,27 +20,38 @@ class Html
 {
     const HTML_TAB = '        ';
 
-    protected TagParser $tagParser;
-    protected TextParser $textParser;
-    protected Marker $marker;
+    /**
+     * @var TagParser
+     */
+    protected $tagParser;
+
+    /**
+     * @var TextParser
+     */
+    protected $textParser;
 
     /**
      * are we in a pre ?
+     * @var boolean
      */
-    protected bool $tagPreIn = false;
+    protected $tagPreIn = false;
 
     /**
      * parsed HTML code
      * @var Node[]
      */
-    public array $code = [];
+    public $code = array();
 
-    public function __construct(TextParser $textParser, Marker $marker)
+    /**
+     * main constructor
+     *
+     * @param TextParser $textParser
+     */
+    public function __construct(TextParser $textParser)
     {
         $this->textParser = $textParser;
         $this->tagParser = new TagParser($this->textParser);
-        $this->marker = $marker;
-        $this->code  = [];
+        $this->code  = array();
     }
 
     /**
@@ -411,7 +422,16 @@ class Html
             $html = $this->getHtmlFromRealPage($html);
         }
 
-        return $this->marker->replace($html);
+        // replace some constants
+        $html = str_replace('[[date_y]]', date('Y'), $html);
+        $html = str_replace('[[date_m]]', date('m'), $html);
+        $html = str_replace('[[date_d]]', date('d'), $html);
+
+        $html = str_replace('[[date_h]]', date('H'), $html);
+        $html = str_replace('[[date_i]]', date('i'), $html);
+        $html = str_replace('[[date_s]]', date('s'), $html);
+
+        return $html;
     }
 
     /**

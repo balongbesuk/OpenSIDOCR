@@ -19,7 +19,7 @@ final class FileBasedStrategy implements CachingStrategyInterface
     /**
      * Value to use to escape the line feed character ("\n").
      */
-    public const string ESCAPED_LINE_FEED_CHARACTER = '_x000A_';
+    public const ESCAPED_LINE_FEED_CHARACTER = '_x000A_';
 
     /** @var FileSystemHelper Helper to perform file system operations */
     private readonly FileSystemHelper $fileSystemHelper;
@@ -103,7 +103,6 @@ final class FileBasedStrategy implements CachingStrategyInterface
         if (null !== $this->tempFilePointer) {
             $this->writeMemoryTempFilePath = '';
             fclose($this->tempFilePointer);
-            $this->tempFilePointer = null;
         }
     }
 
@@ -150,10 +149,6 @@ final class FileBasedStrategy implements CachingStrategyInterface
      */
     public function clearCache(): void
     {
-        // The cache may be cleared without having been closed (e.g. after a failed extraction):
-        // the temp file must be closed first, as Windows cannot delete open files
-        $this->closeCache();
-
         $this->fileSystemHelper->deleteFolderRecursively($this->tempFolder);
     }
 

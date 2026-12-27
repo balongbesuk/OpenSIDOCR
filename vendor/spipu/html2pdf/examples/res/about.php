@@ -17,7 +17,7 @@
                     A propos de ...
                 </td>
                 <td style="width: 50%; text-align: right">
-                    Html2Pdf
+                    Html2Pdf v<?php echo $html2pdf->getVersion(); ?>
                 </td>
             </tr>
         </table>
@@ -32,7 +32,7 @@
                     page [[page_cu]]/[[page_nb]]
                 </td>
                 <td style="width: 33%; text-align: right">
-                    &copy;Spipu
+                    &copy;Spipu 2008-<?php echo date('Y'); ?>
                 </td>
             </tr>
         </table>
@@ -40,6 +40,7 @@
     <bookmark title="Présentation" level="0" ></bookmark>
     <br><br><br><br><br><br><br><br>
     <h1>Html2Pdf</h1>
+    <h3>v<?php echo $html2pdf->getVersion(); ?></h3><br>
     <br><br><br><br><br>
     <div style="text-align: center; width: 100%;">
         <br>
