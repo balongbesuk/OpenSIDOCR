@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Reader\XLSX\Manager\SharedStringsCaching;
 
-use OpenSpout\Reader\XLSX\Creator\HelperFactory;
-
-class CachingStrategyFactory
+/**
+ * @internal
+ */
+final readonly class CachingStrategyFactory implements CachingStrategyFactoryInterface
 {
     /**
      * The memory amount needed to store a string was obtained empirically from this data:.
@@ -47,95 +50,48 @@ class CachingStrategyFactory
      */
     public const MAX_NUM_STRINGS_PER_TEMP_FILE = 10000;
 
+    private MemoryLimit $memoryLimit;
+
+    public function __construct(MemoryLimit $memoryLimit)
+    {
+        $this->memoryLimit = $memoryLimit;
+    }
+
     /**
      * Returns the best caching strategy, given the number of unique shared strings
      * and the amount of memory available.
      *
-     * @param null|int      $sharedStringsUniqueCount Number of unique shared strings (NULL if unknown)
-     * @param string        $tempFolder               Temporary folder where the temporary files to store shared strings will be stored
-     * @param HelperFactory $helperFactory            Factory to create helpers
+     * @param null|int $sharedStringsUniqueCount Number of unique shared strings (NULL if unknown)
+     * @param string   $tempFolder               Temporary folder where the temporary files to store shared strings will be stored
      *
      * @return CachingStrategyInterface The best caching strategy
      */
-    public function createBestCachingStrategy($sharedStringsUniqueCount, $tempFolder, $helperFactory)
+    public function createBestCachingStrategy(?int $sharedStringsUniqueCount, string $tempFolder): CachingStrategyInterface
     {
-        if ($this->isInMemoryStrategyUsageSafe($sharedStringsUniqueCount)) {
-            return new InMemoryStrategy($sharedStringsUniqueCount);
+        $maxNumStringsInMemory = $this->getMaxNumStringsInMemory();
+
+        // if the number of shared strings is unknown, do not use "in memory" strategy
+        if (null !== $sharedStringsUniqueCount && $sharedStringsUniqueCount >= 0 && $sharedStringsUniqueCount <= $maxNumStringsInMemory) {
+            // The count comes from the file and can't be trusted: the strategy enforces the limit on the actual strings
+            return new InMemoryStrategy($maxNumStringsInMemory, $tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
         }
 
-        return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE, $helperFactory);
+        return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
     }
 
     /**
-     * Returns whether it is safe to use in-memory caching, given the number of unique shared strings
-     * and the amount of memory available.
-     *
-     * @param null|int $sharedStringsUniqueCount Number of unique shared strings (NULL if unknown)
-     *
-     * @return bool
+     * Returns how many shared strings can safely be cached in memory, given the amount of memory available.
      */
-    protected function isInMemoryStrategyUsageSafe($sharedStringsUniqueCount)
+    private function getMaxNumStringsInMemory(): int
     {
-        // if the number of shared strings in unknown, do not use "in memory" strategy
-        if (null === $sharedStringsUniqueCount) {
-            return false;
-        }
-
-        $memoryAvailable = $this->getMemoryLimitInKB();
+        $memoryAvailable = $this->memoryLimit->getMemoryLimitInKB();
 
         if (-1 === (int) $memoryAvailable) {
             // if cannot get memory limit or if memory limit set as unlimited, don't trust and play safe
-            $isInMemoryStrategyUsageSafe = ($sharedStringsUniqueCount < self::MAX_NUM_STRINGS_PER_TEMP_FILE);
-        } else {
-            $memoryNeeded = $sharedStringsUniqueCount * self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB;
-            $isInMemoryStrategyUsageSafe = ($memoryAvailable > $memoryNeeded);
+            return self::MAX_NUM_STRINGS_PER_TEMP_FILE - 1;
         }
 
-        return $isInMemoryStrategyUsageSafe;
-    }
-
-    /**
-     * Returns the PHP "memory_limit" in Kilobytes.
-     *
-     * @return float
-     */
-    protected function getMemoryLimitInKB()
-    {
-        $memoryLimitFormatted = $this->getMemoryLimitFromIni();
-        $memoryLimitFormatted = strtolower(trim($memoryLimitFormatted));
-
-        // No memory limit
-        if ('-1' === $memoryLimitFormatted) {
-            return -1;
-        }
-
-        if (preg_match('/(\d+)([bkmgt])b?/', $memoryLimitFormatted, $matches)) {
-            $amount = (int) ($matches[1]);
-            $unit = $matches[2];
-
-            switch ($unit) {
-                case 'b': return $amount / 1024;
-
-                case 'k': return $amount;
-
-                case 'm': return $amount * 1024;
-
-                case 'g': return $amount * 1024 * 1024;
-
-                case 't': return $amount * 1024 * 1024 * 1024;
-            }
-        }
-
-        return -1;
-    }
-
-    /**
-     * Returns the formatted "memory_limit" value.
-     *
-     * @return string
-     */
-    protected function getMemoryLimitFromIni()
-    {
-        return ini_get('memory_limit');
+        // the strings must need less memory than the amount available
+        return (int) ceil($memoryAvailable / self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB) - 1;
     }
 }

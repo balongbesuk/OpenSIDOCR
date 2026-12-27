@@ -1,61 +1,73 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Reader\XLSX;
 
 use OpenSpout\Common\Exception\IOException;
-use OpenSpout\Common\Helper\GlobalFunctionsHelper;
-use OpenSpout\Common\Manager\OptionsManagerInterface;
-use OpenSpout\Reader\Common\Creator\InternalEntityFactoryInterface;
-use OpenSpout\Reader\Common\Entity\Options;
-use OpenSpout\Reader\ReaderAbstract;
-use OpenSpout\Reader\XLSX\Creator\InternalEntityFactory;
-use OpenSpout\Reader\XLSX\Creator\ManagerFactory;
+use OpenSpout\Common\Helper\Escaper\XLSX;
+use OpenSpout\Reader\AbstractReader;
+use OpenSpout\Reader\Exception\NoSheetsFoundException;
+use OpenSpout\Reader\Exception\ReaderException;
+use OpenSpout\Reader\XLSX\Encryption\CompoundFile;
+use OpenSpout\Reader\XLSX\Encryption\PackageDecryptor;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\CachingStrategyFactory;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\CachingStrategyFactoryInterface;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\MemoryLimit;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsManager;
+use OpenSpout\Reader\XLSX\Manager\SheetManager;
+use OpenSpout\Reader\XLSX\Manager\WorkbookRelationshipsManager;
+use ZipArchive;
 
 /**
- * This class provides support to read data from a XLSX file.
+ * @extends AbstractReader<SheetIterator>
  */
-class Reader extends ReaderAbstract
+final class Reader extends AbstractReader
 {
-    /** @var ManagerFactory */
-    protected $managerFactory;
+    private ZipArchive $zip;
 
-    /** @var \ZipArchive */
-    protected $zip;
-
-    /** @var \OpenSpout\Reader\XLSX\Manager\SharedStringsManager Manages shared strings */
-    protected $sharedStringsManager;
+    /** @var SharedStringsManager Manages shared strings */
+    private SharedStringsManager $sharedStringsManager;
 
     /** @var SheetIterator To iterator over the XLSX sheets */
-    protected $sheetIterator;
+    private SheetIterator $sheetIterator;
+
+    private readonly Options $options;
+    private readonly CachingStrategyFactoryInterface $cachingStrategyFactory;
+
+    /** @var null|string Path of the decrypted copy of the file being read, when it is password-protected */
+    private ?string $decryptedFilePath = null;
 
     public function __construct(
-        OptionsManagerInterface $optionsManager,
-        GlobalFunctionsHelper $globalFunctionsHelper,
-        InternalEntityFactoryInterface $entityFactory,
-        ManagerFactory $managerFactory
+        ?Options $options = null,
+        ?CachingStrategyFactoryInterface $cachingStrategyFactory = null
     ) {
-        parent::__construct($optionsManager, $globalFunctionsHelper, $entityFactory);
-        $this->managerFactory = $managerFactory;
+        $this->options = $options ?? new Options();
+
+        if (null === $cachingStrategyFactory) {
+            $memoryLimit = \ini_get('memory_limit');
+            $cachingStrategyFactory = new CachingStrategyFactory(new MemoryLimit($memoryLimit));
+        }
+        $this->cachingStrategyFactory = $cachingStrategyFactory;
     }
 
-    /**
-     * @param string $tempFolder Temporary folder where the temporary files will be created
-     *
-     * @return Reader
-     */
-    public function setTempFolder($tempFolder)
+    public function __destruct()
     {
-        $this->optionsManager->setOption(Options::TEMP_FOLDER, $tempFolder);
+        // A password-protected file must not stay decrypted on disk, even if the reader is never closed
+        $this->deleteDecryptedFile();
+    }
 
-        return $this;
+    public function getSheetIterator(): SheetIterator
+    {
+        $this->ensureStreamOpened();
+
+        return $this->sheetIterator;
     }
 
     /**
      * Returns whether stream wrappers are supported.
-     *
-     * @return bool
      */
-    protected function doesSupportStreamWrapper()
+    protected function doesSupportStreamWrapper(): bool
     {
         return false;
     }
@@ -67,56 +79,89 @@ class Reader extends ReaderAbstract
      *
      * @param string $filePath Path of the file to be read
      *
-     * @throws \OpenSpout\Common\Exception\IOException            If the file at the given path or its content cannot be read
-     * @throws \OpenSpout\Reader\Exception\NoSheetsFoundException If there are no sheets in the file
+     * @throws IOException            If the file at the given path or its content cannot be read
+     * @throws NoSheetsFoundException If there are no sheets in the file
+     * @throws ReaderException        If the file is password-protected and cannot be decrypted
      */
-    protected function openReader($filePath)
+    protected function openReader(string $filePath): void
     {
-        /** @var InternalEntityFactory $entityFactory */
-        $entityFactory = $this->entityFactory;
-
-        $this->zip = $entityFactory->createZipArchive();
-
-        if (true === $this->zip->open($filePath)) {
-            $tempFolder = $this->optionsManager->getOption(Options::TEMP_FOLDER);
-            $this->sharedStringsManager = $this->managerFactory->createSharedStringsManager($filePath, $tempFolder, $entityFactory);
-
-            if ($this->sharedStringsManager->hasSharedStrings()) {
-                // Extracts all the strings from the sheets for easy access in the future
-                $this->sharedStringsManager->extractSharedStrings();
-            }
-
-            $this->sheetIterator = $entityFactory->createSheetIterator(
-                $filePath,
-                $this->optionsManager,
-                $this->sharedStringsManager
-            );
-        } else {
-            throw new IOException("Could not open {$filePath} for reading.");
+        if (CompoundFile::isCompoundFile($filePath)) {
+            // Password-protected files are not ZIP files, but containers of an encrypted ZIP file
+            $this->decryptedFilePath = (new PackageDecryptor())->decrypt($filePath, $this->options->password, $this->options->tempFolder);
         }
-    }
 
-    /**
-     * Returns an iterator to iterate over sheets.
-     *
-     * @return SheetIterator To iterate over sheets
-     */
-    protected function getConcreteSheetIterator()
-    {
-        return $this->sheetIterator;
+        try {
+            $this->openZip($filePath, $this->decryptedFilePath ?? $filePath);
+        } catch (IOException|ReaderException $exception) {
+            $this->deleteDecryptedFile();
+
+            throw $exception;
+        }
     }
 
     /**
      * Closes the reader. To be used after reading the file.
      */
-    protected function closeReader()
+    protected function closeReader(): void
     {
-        if (null !== $this->zip) {
-            $this->zip->close();
+        $this->zip->close();
+        $this->sharedStringsManager->cleanup();
+        $this->deleteDecryptedFile();
+    }
+
+    /**
+     * @param string $filePath    Path of the file given by the user
+     * @param string $zipFilePath Path of the ZIP file to read, which differs from $filePath for password-protected files
+     */
+    private function openZip(string $filePath, string $zipFilePath): void
+    {
+        $this->zip = new ZipArchive();
+
+        $openResult = $this->zip->open($zipFilePath);
+
+        if (true !== $openResult) {
+            $errorMessage = match ($openResult) {
+                ZipArchive::ER_INCONS => 'Zip archive inconsistent',
+                ZipArchive::ER_INVAL => 'Invalid argument',
+                ZipArchive::ER_MEMORY => 'Malloc failure',
+                ZipArchive::ER_NOENT => 'No such file',
+                ZipArchive::ER_NOZIP => 'Not a zip archive',
+                ZipArchive::ER_OPEN => 'Can\'t open file',
+                ZipArchive::ER_READ => 'Read error',
+                ZipArchive::ER_SEEK => 'Seek error',
+                default => 'Unknown error',
+            };
+
+            throw new IOException("Could not open {$filePath} for reading: {$errorMessage}.");
         }
 
-        if (null !== $this->sharedStringsManager) {
-            $this->sharedStringsManager->cleanup();
+        $this->sharedStringsManager = new SharedStringsManager(
+            $zipFilePath,
+            $this->options,
+            new WorkbookRelationshipsManager($zipFilePath),
+            $this->cachingStrategyFactory
+        );
+
+        if ($this->sharedStringsManager->hasSharedStrings()) {
+            // Extracts all the strings from the sheets for easy access in the future
+            $this->sharedStringsManager->extractSharedStrings();
+        }
+
+        $this->sheetIterator = new SheetIterator(
+            new SheetManager(
+                $zipFilePath,
+                $this->options,
+                $this->sharedStringsManager,
+                new XLSX()
+            )
+        );
+    }
+
+    private function deleteDecryptedFile(): void
+    {
+        // The path is kept when the file could not be deleted, so that it gets tried again later
+        if (null !== $this->decryptedFilePath && (!file_exists($this->decryptedFilePath) || unlink($this->decryptedFilePath))) {
+            $this->decryptedFilePath = null;
         }
     }
 }

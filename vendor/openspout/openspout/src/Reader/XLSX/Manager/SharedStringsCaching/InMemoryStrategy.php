@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Reader\XLSX\Manager\SharedStringsCaching;
 
 use OpenSpout\Reader\Exception\SharedStringNotFoundException;
@@ -7,23 +9,32 @@ use OpenSpout\Reader\Exception\SharedStringNotFoundException;
 /**
  * This class implements the in-memory caching strategy for shared strings.
  * This strategy is used when the number of unique strings is low, compared to the memory available.
+ * That number is declared by the file, which can contain many more strings: the ones that
+ * don't fit in the maximum number of strings to keep in memory are cached in temporary files.
+ *
+ * @internal
  */
-class InMemoryStrategy implements CachingStrategyInterface
+final class InMemoryStrategy implements CachingStrategyInterface
 {
-    /** @var \SplFixedArray Array used to cache the shared strings */
-    protected $inMemoryCache;
+    /** @var array<int, string> Array used to cache the shared strings */
+    private array $inMemoryCache = [];
 
     /** @var bool Whether the cache has been closed */
-    protected $isCacheClosed;
+    private bool $isCacheClosed = false;
+
+    /** @var null|FileBasedStrategy Cache of the strings exceeding the maximum number of strings to keep in memory */
+    private ?FileBasedStrategy $overflowCache = null;
 
     /**
-     * @param int $sharedStringsUniqueCount Number of unique shared strings
+     * @param int    $maxNumStringsInMemory    Maximum number of strings that can be kept in memory
+     * @param string $tempFolder               Temporary folder where the exceeding strings will be stored, if any
+     * @param int    $maxNumStringsPerTempFile Maximum number of strings that can be stored in one temp file
      */
-    public function __construct($sharedStringsUniqueCount)
-    {
-        $this->inMemoryCache = new \SplFixedArray($sharedStringsUniqueCount);
-        $this->isCacheClosed = false;
-    }
+    public function __construct(
+        private readonly int $maxNumStringsInMemory,
+        private readonly string $tempFolder,
+        private readonly int $maxNumStringsPerTempFile,
+    ) {}
 
     /**
      * Adds the given string to the cache.
@@ -31,20 +42,30 @@ class InMemoryStrategy implements CachingStrategyInterface
      * @param string $sharedString      The string to be added to the cache
      * @param int    $sharedStringIndex Index of the shared string in the sharedStrings.xml file
      */
-    public function addStringForIndex($sharedString, $sharedStringIndex)
+    public function addStringForIndex(string $sharedString, int $sharedStringIndex): void
     {
-        if (!$this->isCacheClosed) {
-            $this->inMemoryCache->offsetSet($sharedStringIndex, $sharedString);
+        if ($this->isCacheClosed) {
+            return;
         }
+
+        if ($sharedStringIndex < $this->maxNumStringsInMemory) {
+            $this->inMemoryCache[$sharedStringIndex] = $sharedString;
+
+            return;
+        }
+
+        $this->overflowCache ??= new FileBasedStrategy($this->tempFolder, $this->maxNumStringsPerTempFile);
+        $this->overflowCache->addStringForIndex($sharedString, $sharedStringIndex - $this->maxNumStringsInMemory);
     }
 
     /**
      * Closes the cache after the last shared string was added.
      * This prevents any additional string from being added to the cache.
      */
-    public function closeCache()
+    public function closeCache(): void
     {
         $this->isCacheClosed = true;
+        $this->overflowCache?->closeCache();
     }
 
     /**
@@ -52,25 +73,28 @@ class InMemoryStrategy implements CachingStrategyInterface
      *
      * @param int $sharedStringIndex Index of the shared string in the sharedStrings.xml file
      *
-     * @throws \OpenSpout\Reader\Exception\SharedStringNotFoundException If no shared string found for the given index
-     *
      * @return string The shared string at the given index
+     *
+     * @throws SharedStringNotFoundException If no shared string found for the given index
      */
-    public function getStringAtIndex($sharedStringIndex)
+    public function getStringAtIndex(int $sharedStringIndex): string
     {
-        try {
-            return $this->inMemoryCache->offsetGet($sharedStringIndex);
-        } catch (\RuntimeException $e) {
-            throw new SharedStringNotFoundException("Shared string not found for index: {$sharedStringIndex}");
+        if (null !== $this->overflowCache && $sharedStringIndex >= $this->maxNumStringsInMemory) {
+            return $this->overflowCache->getStringAtIndex($sharedStringIndex - $this->maxNumStringsInMemory);
         }
+
+        return $this->inMemoryCache[$sharedStringIndex]
+            ?? throw new SharedStringNotFoundException("Shared string not found for index: {$sharedStringIndex}");
     }
 
     /**
      * Destroys the cache, freeing memory and removing any created artifacts.
      */
-    public function clearCache()
+    public function clearCache(): void
     {
-        $this->inMemoryCache = new \SplFixedArray(0);
+        $this->inMemoryCache = [];
         $this->isCacheClosed = false;
+        $this->overflowCache?->clearCache();
+        $this->overflowCache = null;
     }
 }

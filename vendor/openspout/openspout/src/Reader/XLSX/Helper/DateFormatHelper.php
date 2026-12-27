@@ -1,28 +1,28 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Reader\XLSX\Helper;
 
 /**
- * This class provides helper functions to format Excel dates.
+ * @internal
  */
-class DateFormatHelper
+final readonly class DateFormatHelper
 {
-    public const KEY_GENERAL = 'general';
-    public const KEY_HOUR_12 = '12h';
-    public const KEY_HOUR_24 = '24h';
+    public const string KEY_GENERAL = 'general';
+    public const string KEY_HOUR_12 = '12h';
+    public const string KEY_HOUR_24 = '24h';
 
     /**
      * This map is used to replace Excel format characters by their PHP equivalent.
      * Keys should be ordered from longest to smallest.
-     *
-     * @var array Mapping between Excel format characters and PHP format characters
+     * Mapping between Excel format characters and PHP format characters.
      */
-    private static $excelDateFormatToPHPDateFormatMapping = [
+    private const array excelDateFormatToPHPDateFormatMapping = [
         self::KEY_GENERAL => [
             // Time
             'am/pm' => 'A',  // Uppercase Ante meridiem and Post meridiem
-            ':mm' => ':i', // Minutes with leading zeros - if preceded by a ":" (otherwise month)
-            'mm:' => 'i:', // Minutes with leading zeros - if followed by a ":" (otherwise month)
+            'a/p' => 'A',  // Uppercase Ante meridiem and Post meridiem ("A/P" should only show the 1st letter...)
             'ss' => 's',  // Seconds, with leading zeros
             '.s' => '',   // Ignore (fractional seconds format does not exist in PHP)
 
@@ -36,7 +36,9 @@ class DateFormatHelper
             'mm' => 'm',  // Numeric representation of a month, with leading zeros
             'm' => 'n',  // Numeric representation of a month, without leading zeros
             'dddd' => 'l',  // Full textual representation of the day of the week
+            'aaaa' => 'l',  // Full textual representation of the day of the week (localized in Excel)
             'ddd' => 'D',  // Textual representation of a day, three letters
+            'aaa' => 'D',  // Textual representation of a day, three letters (localized in Excel)
             'dd' => 'd',  // Day of the month, 2 digits with leading zeros
             'd' => 'j',  // Day of the month without leading zeros
         ],
@@ -57,18 +59,54 @@ class DateFormatHelper
      *
      * @return string PHP date format (as defined here: http://php.net/manual/en/function.date.php)
      */
-    public static function toPHPDateFormat($excelDateFormat)
+    public static function toPHPDateFormat(string $excelDateFormat): string
     {
-        // Remove brackets potentially present at the beginning of the format string
-        // and text portion of the format at the end of it (starting with ";")
+        // Remove the codes in brackets (locale, color, numeral shape...), there can be several of them:
+        // [[ENG][$-409]d-mmm-yyyy] or [[DBNum1][$-804]yyyy]. Quoted and backslash-escaped brackets are literals,
+        // and the elapsed time codes ([h], [mm]...) are not removed as they stand for a value.
         // See §18.8.31 of ECMA-376 for more detail.
-        $dateFormat = preg_replace('/^(?:\[\$[^\]]+?\])?([^;]*).*/', '$1', $excelDateFormat);
+        $dateFormat = preg_replace(
+            '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\[(?!(?:h+|m+|s+)\])[^\]]+\]/i',
+            '',
+            $excelDateFormat
+        );
+        \assert(null !== $dateFormat);
+
+        // Remove the text portion of the format at the end of it (starting with ";")
+        $dateFormat = preg_replace('/^([^;]*).*/', '$1', $dateFormat);
+        \assert(null !== $dateFormat);
+
+        // A backslash makes the next character a literal. Letters must stay literal in the PHP format too,
+        // so they are turned into quoted text, handled below. Other characters are never PHP format
+        // characters, so the backslash can simply be dropped.
+        // For instance, [yyyy-mm-dd\Thh] should result in [Y-m-d\TH] and not [Y-m-dtH]
+        $dateFormat = preg_replace_callback('/"[^"]*"|\\\([a-zA-Z])|\\\(.)/', static function (array $matches): string {
+            if (isset($matches[2])) {
+                return $matches[2];
+            }
+
+            if (isset($matches[1])) {
+                return '"'.$matches[1].'"';
+            }
+
+            return $matches[0];
+        }, $dateFormat);
+        \assert(null !== $dateFormat);
+
+        $dateFormat = self::transformMinutes($dateFormat);
 
         // Double quotes are used to escape characters that must not be interpreted.
         // For instance, ["Day " dd] should result in "Day 13" and we should not try to interpret "D", "a", "y"
         // By exploding the format string using double quote as a delimiter, we can get all parts
         // that must be transformed (even indexes) and all parts that must not be (odd indexes).
         $dateFormatParts = explode('"', $dateFormat);
+
+        // The 12-hour marker applies to the whole format, not only to the part it is in
+        $has12HourFormatMarker = self::has12HourFormatMarker(implode('', array_filter(
+            $dateFormatParts,
+            static fn (int $partIndex): bool => 0 === $partIndex % 2,
+            ARRAY_FILTER_USE_KEY
+        )));
 
         foreach ($dateFormatParts as $partIndex => $dateFormatPart) {
             // do not look at odd indexes
@@ -79,17 +117,21 @@ class DateFormatHelper
             // Make sure all characters are lowercase, as the mapping table is using lowercase characters
             $transformedPart = strtolower($dateFormatPart);
 
-            // Remove escapes related to non-format characters
-            $transformedPart = str_replace('\\', '', $transformedPart);
-
             // Apply general transformation first...
-            $transformedPart = strtr($transformedPart, self::$excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL]);
+            $generalMapping = self::excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL];
+            if (str_contains($dateFormatPart, 'am/pm')) {
+                $generalMapping['am/pm'] = 'a'; // Lowercase "am/pm" shows a lowercase "am" or "pm"
+            }
+            if (str_contains($dateFormatPart, 'a/p')) {
+                $generalMapping['a/p'] = 'a';
+            }
+            $transformedPart = strtr($transformedPart, $generalMapping);
 
             // ... then apply hour transformation, for 12-hour or 24-hour format
-            if (self::has12HourFormatMarker($dateFormatPart)) {
-                $transformedPart = strtr($transformedPart, self::$excelDateFormatToPHPDateFormatMapping[self::KEY_HOUR_12]);
+            if ($has12HourFormatMarker) {
+                $transformedPart = strtr($transformedPart, self::excelDateFormatToPHPDateFormatMapping[self::KEY_HOUR_12]);
             } else {
-                $transformedPart = strtr($transformedPart, self::$excelDateFormatToPHPDateFormatMapping[self::KEY_HOUR_24]);
+                $transformedPart = strtr($transformedPart, self::excelDateFormatToPHPDateFormatMapping[self::KEY_HOUR_24]);
             }
 
             // overwrite the parts array with the new transformed part
@@ -102,12 +144,36 @@ class DateFormatHelper
         // Finally, to have the date format compatible with the DateTime::format() function, we need to escape
         // all characters that are inside double quotes (and double quotes must be removed).
         // For instance, ["Day " dd] should become [\D\a\y\ dd]
-        return preg_replace_callback('/"(.+?)"/', function ($matches) {
+        return preg_replace_callback('/"(.+?)"/', static function ($matches): string {
             $stringToEscape = $matches[1];
             $letters = preg_split('//u', $stringToEscape, -1, PREG_SPLIT_NO_EMPTY);
+            \assert(false !== $letters);
 
             return '\\'.implode('\\', $letters);
         }, $phpDateFormat);
+    }
+
+    /**
+     * "m" and "mm" are the minutes right after the hours or right before the seconds, otherwise the month.
+     * Only literals can be in between, like in [h:mm], [hh"h"mm] or [mm"m"ss].
+     */
+    private static function transformMinutes(string $dateFormat): string
+    {
+        // Quoted text is skipped, its letters are not date codes
+        $quotedText = '"[^"]*"(*SKIP)(*FAIL)|';
+        $literals = '(?:"[^"]*"|[^a-z"])*';
+
+        $dateFormat = preg_replace(
+            [
+                '/'.$quotedText.'(h'.$literals.')mm?(?!m)/i',
+                '/'.$quotedText.'(?<!m)mm?('.$literals.'s)/i',
+            ],
+            ['$1i', 'i$1'],
+            $dateFormat
+        );
+        \assert(null !== $dateFormat);
+
+        return $dateFormat;
     }
 
     /**
@@ -115,8 +181,9 @@ class DateFormatHelper
      *
      * @return bool Whether the given date format has the 12-hour format marker
      */
-    private static function has12HourFormatMarker($excelDateFormat)
+    private static function has12HourFormatMarker(string $excelDateFormat): bool
     {
-        return false !== stripos($excelDateFormat, 'am/pm');
+        return false !== stripos($excelDateFormat, 'am/pm')
+            || false !== stripos($excelDateFormat, 'a/p');
     }
 }
