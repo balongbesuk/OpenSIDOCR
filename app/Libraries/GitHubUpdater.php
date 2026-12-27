@@ -192,108 +192,319 @@ class GitHubUpdater
 
         $hasUpdate = ($local['commit'] === 'unknown') || (substr($local['commit'], 0, 7) !== substr($remote['commit'], 0, 7));
 
+        // Syarat PHP paket terbaru, agar admin tahu sebelum menekan update.
+        $phpRequired = self::ambilSyaratPhpRemote($remote['commit']);
+
         return [
             'has_update'     => $hasUpdate,
             'local'          => $local,
             'remote'         => $remote,
             'repo'           => self::REPO_OWNER . '/' . self::REPO_NAME,
             'branch'         => self::BRANCH,
+            'php_server'     => PHP_VERSION,
+            'php_required'   => $phpRequired,
+            'php_ok'         => $phpRequired === null ? null : self::phpMemenuhiSyarat($phpRequired),
         ];
     }
 
     /**
-     * Jalankan proses update aplikasi
+     * Apakah versi PHP memenuhi constraint composer sederhana
+     * (^8.2, ~8.2.0, >=8.1 <8.5, 8.2.* , alternatif dipisah ||).
+     */
+    public static function phpMemenuhiSyarat(string $constraint, ?string $versi = null): bool
+    {
+        $versi = $versi ?? PHP_VERSION;
+        foreach (explode('||', $constraint) as $alternatif) {
+            $alternatif = trim(str_replace(',', ' ', $alternatif));
+            if ($alternatif === '' || $alternatif === '*') {
+                return true;
+            }
+            $ok = true;
+            foreach (preg_split('/\s+/', $alternatif) as $term) {
+                if ($term === '') {
+                    continue;
+                }
+                if (! self::phpMemenuhiTerm($term, $versi)) {
+                    $ok = false;
+                    break;
+                }
+            }
+            if ($ok) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected static function phpMemenuhiTerm(string $term, string $versi): bool
+    {
+        if (preg_match('/^(\^|~|>=|<=|>|<|!=|=)?\s*v?(\d+(?:\.\d+){0,2})(?:\.(?:x|\*))?$/i', $term, $m)) {
+            $op    = $m[1] ?: '=';
+            $batas = $m[2];
+            $adaWildcard = (bool) preg_match('/\.(?:x|\*)$/i', $term);
+            if ($adaWildcard) {
+                $op = '~';
+            }
+            switch ($op) {
+                case '^':
+                    $bagian = array_map('intval', explode('.', $batas));
+                    $atas   = $bagian[0] > 0
+                        ? ($bagian[0] + 1) . '.0.0'
+                        : '0.' . (($bagian[1] ?? 0) + 1) . '.0';
+
+                    return version_compare($versi, $batas, '>=') && version_compare($versi, $atas, '<');
+                case '~':
+                    $bagian = array_map('intval', explode('.', $batas));
+                    $atas   = count($bagian) >= 3
+                        ? $bagian[0] . '.' . ($bagian[1] + 1) . '.0'
+                        : ($bagian[0] + 1) . '.0.0';
+
+                    return version_compare($versi, $batas, '>=') && version_compare($versi, $atas, '<');
+                case '=':
+                    return version_compare($versi, $batas, '==')
+                        || strpos($versi . '.', $batas . '.') === 0;
+                default:
+                    return version_compare($versi, $batas, $op);
+            }
+        }
+        // Constraint tidak dikenali: jangan anggap terpenuhi.
+        return false;
+    }
+
+    protected static function ambilSyaratPhpRemote(string $commit): ?string
+    {
+        $url = sprintf('https://raw.githubusercontent.com/%s/%s/%s/composer.json', self::REPO_OWNER, self::REPO_NAME, $commit);
+        $isi = self::unduhTeks($url, 15);
+        if ($isi === null) {
+            return null;
+        }
+        $data = json_decode($isi, true);
+
+        return isset($data['require']['php']) ? (string) $data['require']['php'] : null;
+    }
+
+    protected static function unduhTeks(string $url, int $timeout): ?string
+    {
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'OpenSID-GitHub-Updater');
+            $res  = curl_exec($ch);
+            $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if ($code === 200 && is_string($res) && $res !== '') {
+                return $res;
+            }
+        }
+        if (ini_get('allow_url_fopen')) {
+            $ctx = stream_context_create(['http' => ['header' => "User-Agent: OpenSID-GitHub-Updater\r\n", 'timeout' => $timeout, 'ignore_errors' => true]]);
+            $res = @file_get_contents($url, false, $ctx);
+            if (is_string($res) && $res !== '') {
+                return $res;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Jalankan proses update aplikasi.
+     *
+     * Urutan aman: preflight -> unduh paket commit terpin -> validasi +
+     * cek syarat PHP -> backup kode (termasuk vendor) + database ->
+     * salin & sinkronkan (hapus berkas lama) -> migrasi.
+     * Kegagalan sesudah backup memicu rollback otomatis dan status gagal.
      */
     public static function updateNow(): array
     {
-        @set_time_limit(600);
+        @set_time_limit(900);
         @ini_set('memory_limit', '512M');
 
-        $log = [];
-        $log[] = 'Memulai proses pembaruan aplikasi...';
-        $backup = self::backupSebelumUpdate($log);
+        $log = ['Memulai proses pembaruan aplikasi...'];
+        $tempDir = null;
+        $backupKode = null;
+        $backupDb = null;
+        $sudahMenimpa = false;
+        $tahapMigrasi = false;
 
-        // 1. Coba update via Git CLI jika tersedia
-        $gitDir = FCPATH . '.git';
-        if (is_dir($gitDir) && function_exists('shell_exec')) {
-            $testGit = @shell_exec('git --version 2>&1');
-            if ($testGit && stripos($testGit, 'git version') !== false) {
-                $log[] = 'Menggunakan metode Git CLI (cepat)...';
-                $pullOutput = @shell_exec('git pull origin ' . escapeshellarg(self::BRANCH) . ' 2>&1');
-                $log[] = 'Git: ' . trim((string) $pullOutput);
+        try {
+            self::preflight($log);
 
-                if ($pullOutput && (stripos($pullOutput, 'Updating') !== false || stripos($pullOutput, 'Already up to date') !== false || stripos($pullOutput, 'Fast-forward') !== false)) {
-                    // Update catatan commit
-                    $remote = self::getRemoteCommit();
-                    @file_put_contents(self::getVersionFilePath(), json_encode($remote, JSON_PRETTY_PRINT));
+            $remote = self::getRemoteCommit(true);
+            $log[]  = 'Paket tujuan: commit ' . $remote['short_sha'] . ' (' . trim((string) ($remote['message'] ?? '')) . ')';
 
-                    self::postUpdateTasks($log);
-
-                    return [
-                        'status'  => true,
-                        'method'  => 'git',
-                        'message' => 'Aplikasi berhasil diperbarui via Git ke commit: ' . $remote['short_sha'],
-                        'log'     => $log,
-                    ];
-                }
-                $log[] = 'Metode Git CLI tidak dapat menyelesaikan pull, beralih ke metode Pure PHP (Zip Archive)...';
-            }
-        }
-
-        // 2. Metode Pure PHP (Unduh dan Ekstrak Zip) - Bekerja di semua shared hosting tanpa terminal!
-        $log[] = 'Menggunakan metode Pure PHP (Download & Extract Zip)...';
-        $tempDir = FCPATH . 'desa/upload/cache/updater_' . time() . '/';
-        if (! is_dir($tempDir)) {
+            $tempDir = FCPATH . 'desa/upload/cache/updater_' . bin2hex(random_bytes(8)) . '/';
             if (! @mkdir($tempDir, 0755, true)) {
-                throw new Exception('Gagal membuat folder sementara: ' . $tempDir);
+                throw new Exception('Gagal membuat folder sementara updater.');
+            }
+            $sourceDir = self::unduhDanEkstrak($remote['commit'], $tempDir, $log);
+
+            // Cek syarat PHP paket baru SEBELUM menimpa apa pun.
+            $syarat = self::syaratPhpDariPaket($sourceDir);
+            if ($syarat !== null) {
+                $log[] = "Syarat PHP paket baru: {$syarat}; PHP server: " . PHP_VERSION;
+                if (! self::phpMemenuhiSyarat($syarat)) {
+                    throw new Exception("PHP server (" . PHP_VERSION . ") tidak memenuhi syarat paket baru ({$syarat}). Pembaruan dibatalkan sebelum menimpa berkas; naikkan versi PHP hosting terlebih dahulu.");
+                }
+            }
+
+            self::cekRuangDiskUntuk($sourceDir, $log);
+
+            $backupKode = self::backupKode($log);
+            $backupDb   = self::backupDatabase($log);
+
+            $log[] = 'Menyalin berkas sistem ke direktori aplikasi...';
+            $sudahMenimpa = true;
+            $gagal = [];
+            $copiedCount = self::copyDirectoryRecursive($sourceDir, FCPATH, $gagal);
+            $log[] = "Berhasil memperbarui {$copiedCount} berkas sistem.";
+            if ($gagal) {
+                throw new Exception('Sebagian berkas gagal disalin (' . count($gagal) . '): ' . implode(', ', array_slice($gagal, 0, 10)));
+            }
+
+            $terhapus = self::hapusBerkasLama($sourceDir, $log);
+            $log[] = "Sinkronisasi: {$terhapus} berkas lama yang tidak ada di paket baru dihapus.";
+
+            $tahapMigrasi = true;
+            self::jalankanMigrasi($log);
+
+            @file_put_contents(self::getVersionFilePath(), json_encode($remote, JSON_PRETTY_PRINT));
+            self::clearAppCache();
+            $log[] = 'Pembaruan selesai sepenuhnya!';
+
+            return [
+                'status'  => true,
+                'method'  => 'zip',
+                'message' => 'Aplikasi berhasil diperbarui ke commit ' . $remote['short_sha'] . '.',
+                'log'     => $log,
+            ];
+        } catch (Throwable $e) {
+            $log[] = 'GAGAL: ' . $e->getMessage();
+            if ($sudahMenimpa && $backupKode) {
+                try {
+                    self::rollbackKode($backupKode, $log);
+                    if ($tahapMigrasi && $backupDb) {
+                        self::rollbackDatabase($backupDb, $log);
+                    }
+                    $log[] = 'Rollback selesai; aplikasi kembali ke versi sebelum update.';
+                } catch (Throwable $re) {
+                    $log[] = 'Rollback otomatis GAGAL: ' . $re->getMessage()
+                        . ' Pulihkan manual dari backup: ' . basename((string) $backupKode)
+                        . ($backupDb ? ' dan ' . basename($backupDb) : '')
+                        . ' di desa/upload/backup-updater/.';
+                }
+            }
+
+            return [
+                'status'  => false,
+                'method'  => 'zip',
+                'message' => $e->getMessage(),
+                'log'     => $log,
+            ];
+        } finally {
+            if ($tempDir) {
+                self::removeDir($tempDir);
+            }
+        }
+    }
+
+    protected static function preflight(array &$log): void
+    {
+        $kurang = [];
+        if (! class_exists('ZipArchive')) {
+            $kurang[] = 'zip';
+        }
+        if (! function_exists('curl_init') && ! ini_get('allow_url_fopen')) {
+            $kurang[] = 'curl (atau allow_url_fopen)';
+        }
+        if ($kurang) {
+            throw new Exception('Ekstensi PHP yang dibutuhkan updater belum aktif: ' . implode(', ', $kurang) . '. Aktifkan di hosting lalu coba lagi.');
+        }
+        $bebas = @disk_free_space(FCPATH);
+        if ($bebas !== false) {
+            $log[] = 'Ruang disk bebas: ' . round($bebas / 1048576) . ' MB.';
+            if ($bebas < 256 * 1048576) {
+                throw new Exception('Ruang disk bebas kurang dari 256 MB; bersihkan backup/unggahan lama sebelum update.');
+            }
+        }
+        if (! is_writable(FCPATH)) {
+            throw new Exception('Folder aplikasi tidak dapat ditulis oleh PHP; periksa izin folder.');
+        }
+    }
+
+    protected static function cekRuangDiskUntuk(string $sourceDir, array &$log): void
+    {
+        $bebas = @disk_free_space(FCPATH);
+        if ($bebas === false) {
+            return;
+        }
+        // Perkiraan kebutuhan: ekstrak paket (sudah ada) + backup kode lama
+        // seukuran paket + ruang salin. Ambil 2x ukuran paket sebagai batas.
+        $ukuranPaket = self::ukuranFolder($sourceDir);
+        $butuh = $ukuranPaket * 2;
+        $log[] = 'Perkiraan kebutuhan ruang update: ' . round($butuh / 1048576) . ' MB.';
+        if ($bebas < $butuh) {
+            throw new Exception('Ruang disk bebas (' . round($bebas / 1048576) . ' MB) tidak cukup untuk backup + update (butuh sekitar ' . round($butuh / 1048576) . ' MB). Bersihkan backup lama terlebih dahulu.');
+        }
+    }
+
+    protected static function ukuranFolder(string $dir): int
+    {
+        $total = 0;
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->isFile()) {
+                $total += $f->getSize();
             }
         }
 
+        return $total;
+    }
+
+    protected static function unduhDanEkstrak(string $commit, string $tempDir, array &$log): string
+    {
         $zipFile = $tempDir . 'update.zip';
-        $zipUrl  = sprintf('https://codeload.github.com/%s/%s/zip/refs/heads/%s', self::REPO_OWNER, self::REPO_NAME, self::BRANCH);
+        // Terpin ke commit yang dicek, bukan ujung branch yang bisa berubah.
+        $zipUrl = sprintf('https://codeload.github.com/%s/%s/zip/%s', self::REPO_OWNER, self::REPO_NAME, $commit);
 
         $log[] = 'Mengunduh paket pembaruan dari GitHub...';
         $fp = fopen($zipFile, 'w+');
         if (! $fp) {
             throw new Exception('Gagal membuat berkas unduhan zip.');
         }
-
-        $ch = curl_init($zipUrl);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 300);
-        curl_setopt($ch, CURLOPT_FILE, $fp);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'OpenSID-GitHub-Updater');
-
-        $downloaded = curl_exec($ch);
-        $httpCode   = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        if (function_exists('curl_init')) {
+            $ch = curl_init($zipUrl);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+            curl_setopt($ch, CURLOPT_FILE, $fp);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'OpenSID-GitHub-Updater');
+            $downloaded = curl_exec($ch);
+            $httpCode   = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+        } else {
+            $isi = self::unduhTeks($zipUrl, 300);
+            $downloaded = $isi !== null && fwrite($fp, $isi) !== false;
+            $httpCode = $downloaded ? 200 : 0;
+        }
         fclose($fp);
 
-        if (! $downloaded || $httpCode !== 200 || filesize($zipFile) < 1000) {
-            self::removeDir($tempDir);
+        if (! $downloaded || $httpCode !== 200 || ! is_file($zipFile) || filesize($zipFile) < 1000) {
             throw new Exception('Gagal mengunduh berkas zip dari GitHub (HTTP ' . $httpCode . ').');
         }
-
-        $sizeMb = round(filesize($zipFile) / 1024 / 1024, 2);
-        $log[]  = "Paket berhasil diunduh ({$sizeMb} MB). Mengekstrak berkas...";
+        $log[] = 'Paket berhasil diunduh (' . round(filesize($zipFile) / 1048576, 2) . ' MB). Mengekstrak berkas...';
 
         $zip = new ZipArchive();
         if ($zip->open($zipFile) !== true) {
-            self::removeDir($tempDir);
             throw new Exception('Berkas zip pembaruan rusak atau tidak dapat dibuka.');
         }
-
-        $extractPath = $tempDir . 'extracted/';
-        if (! is_dir($extractPath)) {
-            @mkdir($extractPath, 0755, true);
-        }
-
         $adaInti = false;
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $nama = str_replace('\\', '/', (string) $zip->getNameIndex($i));
             if (strpos($nama, '../') !== false || strpos($nama, '/') === 0) {
                 $zip->close();
-                self::removeDir($tempDir);
                 throw new Exception('Paket pembaruan berisi path tidak aman; dibatalkan.');
             }
             if (preg_match('#(^|/)index\.php$#', $nama)) {
@@ -302,69 +513,65 @@ class GitHubUpdater
         }
         if (! $adaInti) {
             $zip->close();
-            self::removeDir($tempDir);
             throw new Exception('Paket pembaruan tidak berisi berkas inti aplikasi; dibatalkan.');
         }
+        $extractPath = $tempDir . 'extracted/';
+        @mkdir($extractPath, 0755, true);
         if (! $zip->extractTo($extractPath)) {
             $zip->close();
-            self::removeDir($tempDir);
             throw new Exception('Gagal mengekstrak paket pembaruan.');
         }
         $zip->close();
         @unlink($zipFile);
 
-        // Cari folder root di dalam zip (misal: OpenSIDOCR-main/)
         $subDirs = glob($extractPath . '*', GLOB_ONLYDIR);
-        $sourceDir = ! empty($subDirs) ? $subDirs[0] . '/' : $extractPath;
 
-        $log[] = 'Menyalin berkas sistem ke direktori aplikasi...';
-        $gagal       = [];
-        $copiedCount = self::copyDirectoryRecursive($sourceDir, FCPATH, $gagal);
-        $log[] = "Berhasil memperbarui {$copiedCount} berkas sistem.";
-        if ($gagal) {
-            $log[] = 'Berkas gagal disalin (' . count($gagal) . '): ' . implode(', ', array_slice($gagal, 0, 10));
-            throw new Exception('Sebagian berkas gagal disalin; periksa log dan backup sebelum update.');
-        }
-
-        // Hapus folder sementara
-        self::removeDir($tempDir);
-
-        // Catat versi commit baru
-        try {
-            $remote = self::getRemoteCommit();
-            @file_put_contents(self::getVersionFilePath(), json_encode($remote, JSON_PRETTY_PRINT));
-        } catch (Throwable $e) {
-            // Abaikan jika rate limit
-        }
-
-        self::postUpdateTasks($log);
-
-        return [
-            'status'  => true,
-            'method'  => 'zip',
-            'message' => 'Aplikasi berhasil diperbarui ke commit terbaru GitHub!',
-            'log'     => $log,
-        ];
+        return ! empty($subDirs) ? $subDirs[0] . '/' : $extractPath;
     }
 
-    /**
-     * Cadangkan kode aplikasi saat ini; update dibatalkan bila gagal.
-     */
-    protected static function backupSebelumUpdate(array &$log): string
+    protected static function syaratPhpDariPaket(string $sourceDir): ?string
+    {
+        $file = $sourceDir . 'composer.json';
+        if (! is_file($file)) {
+            return null;
+        }
+        $data = json_decode((string) file_get_contents($file), true);
+
+        return isset($data['require']['php']) ? (string) $data['require']['php'] : null;
+    }
+
+    protected static function folderBackup(): string
     {
         $dir = FCPATH . 'desa/upload/backup-updater/';
         if (! is_dir($dir) && ! @mkdir($dir, 0755, true)) {
             throw new Exception('Gagal membuat folder backup updater.');
         }
+        // Perlindungan Apache/LiteSpeed; nginx mengabaikan .htaccess, jadi
+        // README mewajibkan aturan deny nginx untuk folder ini.
         if (! file_exists($dir . '.htaccess')) {
             @file_put_contents($dir . '.htaccess', "Require all denied\nDeny from all\n");
         }
-        $file = $dir . 'sebelum-update-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.zip';
+        if (! file_exists($dir . 'index.html')) {
+            @file_put_contents($dir . 'index.html', '');
+        }
+
+        return $dir;
+    }
+
+    /**
+     * Cadangkan kode aplikasi saat ini TERMASUK vendor/; update dibatalkan
+     * bila gagal. Data unggahan/cache tidak ikut (tidak ditimpa updater).
+     */
+    protected static function backupKode(array &$log): string
+    {
+        $dir  = self::folderBackup();
+        $file = $dir . 'sebelum-update-' . date('Ymd-His') . '-' . bin2hex(random_bytes(16)) . '.zip';
         $zip  = new ZipArchive();
         if ($zip->open($file, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
             throw new Exception('Gagal membuat berkas backup sebelum update.');
         }
-        $lewati = ['vendor/', 'desa/upload/', 'desa/cache/', '.git/'];
+        $lewati = ['desa/upload/', 'desa/cache/', 'donjo-app/cache/', '.git/'];
+        $jumlah = 0;
         $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(FCPATH, \FilesystemIterator::SKIP_DOTS));
         foreach ($it as $berkas) {
             if (! $berkas->isFile()) {
@@ -377,40 +584,180 @@ class GitHubUpdater
                 }
             }
             $zip->addFile($berkas->getPathname(), $rel);
+            $jumlah++;
         }
-        if (! $zip->close() || ! is_file($file) || filesize($file) < 1000) {
+        if ($jumlah === 0 || ! $zip->close() || ! is_file($file) || filesize($file) === 0) {
             @unlink($file);
-            throw new Exception('Backup sebelum update gagal; pembaruan dibatalkan.');
+            throw new Exception('Backup kode sebelum update gagal; pembaruan dibatalkan.');
         }
-        $log[] = 'Backup sebelum update: ' . basename($file);
+        $log[] = 'Backup kode (termasuk vendor): ' . basename($file) . ' (' . round(filesize($file) / 1048576, 1) . ' MB)';
 
         return $file;
     }
 
     /**
-     * Jalankan tugas pasca-update: migrasi database & bersihkan cache
+     * Cadangkan database sebelum migrasi; update dibatalkan bila gagal.
      */
-    protected static function postUpdateTasks(array &$log): void
+    protected static function backupDatabase(array &$log): string
     {
-        $log[] = 'Memeriksa dan menjalankan pembaruan skema database...';
+        $dir  = self::folderBackup();
+        $file = $dir . 'database-sebelum-update-' . date('Ymd-His') . '-' . bin2hex(random_bytes(16)) . '.sql';
         try {
             $CI = &get_instance();
-            $CI->load->model('database_model');
-            if (method_exists($CI->database_model, 'upgrade')) {
-                $hasil = $CI->database_model->upgrade();
-                $log[] = $hasil === false
-                    ? 'Pembaruan skema database GAGAL; periksa log migrasi.'
-                    : 'Pembaruan skema database selesai.';
-            } else {
-                $log[] = 'Metode migrasi database tidak ditemukan; skema tidak diperbarui.';
-            }
+            $CI->load->dbutil();
+            $dump = $CI->dbutil->backup(['format' => 'txt', 'add_drop' => true, 'add_insert' => true]);
         } catch (Throwable $e) {
-            $log[] = 'Migrasi database: ' . $e->getMessage();
+            throw new Exception('Backup database sebelum update gagal: ' . $e->getMessage() . '; pembaruan dibatalkan.');
+        }
+        if (! is_string($dump) || strlen($dump) < 100 || @file_put_contents($file, $dump) === false) {
+            @unlink($file);
+            throw new Exception('Backup database sebelum update kosong/gagal ditulis; pembaruan dibatalkan.');
+        }
+        $log[] = 'Backup database: ' . basename($file) . ' (' . round(filesize($file) / 1048576, 1) . ' MB)';
+
+        return $file;
+    }
+
+    /**
+     * Migrasi database; kegagalan adalah kegagalan update (bukan sekadar log).
+     */
+    protected static function jalankanMigrasi(array &$log): void
+    {
+        $log[] = 'Memeriksa dan menjalankan pembaruan skema database...';
+        $CI = &get_instance();
+        $CI->load->model('database_model');
+        // Jalur migrasi aplikasi yang sebenarnya (metode upgrade() tidak ada).
+        if (! method_exists($CI->database_model, 'cek_migrasi')) {
+            throw new Exception('Metode migrasi database tidak ditemukan; skema tidak dapat diperbarui.');
+        }
+        $CI->database_model->cek_migrasi();
+        $dbError = method_exists($CI->db, 'error') ? $CI->db->error() : [];
+        if (! empty($dbError['code'])) {
+            throw new Exception('Pembaruan skema database gagal: ' . ($dbError['message'] ?? 'error database') . '; periksa log migrasi.');
+        }
+        $log[] = 'Pembaruan skema database selesai.';
+    }
+
+    protected static function rollbackKode(string $backupKode, array &$log): void
+    {
+        $log[] = 'Rollback kode dari backup...';
+        $zip = new ZipArchive();
+        if ($zip->open($backupKode) !== true) {
+            throw new Exception('Backup kode tidak dapat dibuka untuk rollback.');
+        }
+        $manifest = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $nama = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+            if (strpos($nama, '../') !== false || strpos($nama, '/') === 0) {
+                $zip->close();
+                throw new Exception('Backup kode berisi path tidak aman.');
+            }
+            $manifest[$nama] = true;
+        }
+        // Hapus berkas baru yang tidak ada di backup, lalu ekstrak backup.
+        self::hapusTidakDiManifest($manifest, $log);
+        if (! $zip->extractTo(FCPATH)) {
+            $zip->close();
+            throw new Exception('Ekstrak backup kode untuk rollback gagal.');
+        }
+        $zip->close();
+        $log[] = 'Rollback kode selesai.';
+    }
+
+    protected static function rollbackDatabase(string $backupDb, array &$log): void
+    {
+        $log[] = 'Rollback database dari backup...';
+        $sql = @file_get_contents($backupDb);
+        if ($sql === false || strlen($sql) < 100) {
+            throw new Exception('Backup database tidak dapat dibaca untuk rollback.');
+        }
+        $CI = &get_instance();
+        $conn = $CI->db->conn_id ?? null;
+        if (! $conn instanceof \mysqli) {
+            throw new Exception('Koneksi database bukan mysqli; pulihkan database manual dari ' . basename($backupDb) . '.');
+        }
+        if (! $conn->multi_query($sql)) {
+            throw new Exception('Rollback database gagal: ' . $conn->error);
+        }
+        do {
+            if ($res = $conn->store_result()) {
+                $res->free();
+            }
+        } while ($conn->more_results() && $conn->next_result());
+        if ($conn->errno) {
+            throw new Exception('Rollback database gagal: ' . $conn->error);
+        }
+        $log[] = 'Rollback database selesai.';
+    }
+
+    /**
+     * Hapus berkas di folder sistem yang tidak ada lagi di paket baru.
+     * Hanya folder tingkat atas yang ada di paket; desa/ dan berkas root
+     * tidak pernah dihapus (data & berkas verifikasi pemilik aman).
+     */
+    protected static function hapusBerkasLama(string $sourceDir, array &$log): int
+    {
+        $manifest = [];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($sourceDir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if ($f->isFile()) {
+                $manifest[str_replace('\\', '/', substr($f->getPathname(), strlen($sourceDir)))] = true;
+            }
         }
 
-        $log[] = 'Membersihkan cache aplikasi...';
-        self::clearAppCache();
-        $log[] = 'Pembaruan selesai sepenuhnya!';
+        return self::hapusTidakDiManifest($manifest, $log);
+    }
+
+    protected static function hapusTidakDiManifest(array $manifest, array &$log): int
+    {
+        $folderSistem = [];
+        foreach (array_keys($manifest) as $rel) {
+            $pos = strpos($rel, '/');
+            if ($pos !== false) {
+                $folderSistem[substr($rel, 0, $pos)] = true;
+            }
+        }
+        unset($folderSistem['desa']);
+
+        $terhapus = 0;
+        foreach (array_keys($folderSistem) as $folder) {
+            $basis = FCPATH . $folder . '/';
+            if (! is_dir($basis)) {
+                continue;
+            }
+            $it = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($basis, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST
+            );
+            foreach ($it as $f) {
+                $rel = str_replace('\\', '/', substr($f->getPathname(), strlen(FCPATH)));
+                if (self::dilindungi($rel)) {
+                    continue;
+                }
+                if ($f->isDir()) {
+                    @rmdir($f->getPathname()); // hanya berhasil bila kosong
+                } elseif (! isset($manifest[$rel])) {
+                    if (@unlink($f->getPathname())) {
+                        $terhapus++;
+                    } else {
+                        $log[] = 'Gagal menghapus berkas lama: ' . $rel;
+                    }
+                }
+            }
+        }
+
+        return $terhapus;
+    }
+
+    protected static function dilindungi(string $rel): bool
+    {
+        foreach (['desa/config', 'desa/upload', 'desa/arsip', 'desa/dokumen', 'desa/cache', 'donjo-app/cache', '.env', '.git'] as $p) {
+            if ($rel === $p || strpos($rel, $p . '/') === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -423,40 +770,16 @@ class GitHubUpdater
         if (! $dir) {
             return 0;
         }
-
-        // Folder dan file yang DILARANG DITIMPA untuk menjaga keutuhan data pengguna
-        $protectedPaths = [
-            'desa/config',
-            'desa/upload',
-            'desa/arsip',
-            'desa/dokumen',
-            '.env',
-            '.git',
-        ];
-
         while (($file = readdir($dir)) !== false) {
             if ($file === '.' || $file === '..') {
                 continue;
             }
-
             $srcFile  = $source . $file;
             $destFile = $dest . $file;
-
-            // Periksa relatif path terhadap FCPATH
-            $relPath = trim(str_replace([FCPATH, '\\'], ['', '/'], $destFile), '/');
-
-            $isProtected = false;
-            foreach ($protectedPaths as $p) {
-                if ($relPath === $p || strpos($relPath, $p . '/') === 0) {
-                    $isProtected = true;
-                    break;
-                }
-            }
-
-            if ($isProtected) {
+            $relPath  = trim(str_replace([FCPATH, '\\'], ['', '/'], $destFile), '/');
+            if (self::dilindungi($relPath)) {
                 continue;
             }
-
             if (is_dir($srcFile)) {
                 if (! is_dir($destFile)) {
                     @mkdir($destFile, 0755, true);
@@ -475,15 +798,11 @@ class GitHubUpdater
         return $count;
     }
 
-    /**
-     * Hapus folder rekursif
-     */
     protected static function removeDir(string $dir): void
     {
         if (! is_dir($dir)) {
             return;
         }
-
         $files = array_diff(scandir($dir), ['.', '..']);
         foreach ($files as $file) {
             $path = $dir . '/' . $file;
@@ -492,22 +811,17 @@ class GitHubUpdater
         @rmdir($dir);
     }
 
-    /**
-     * Bersihkan cache aplikasi
-     */
     public static function clearAppCache(): void
     {
         $cacheDirs = [
             FCPATH . 'desa/upload/cache/',
             FCPATH . 'donjo-app/cache/',
         ];
-
         foreach ($cacheDirs as $dir) {
             if (! is_dir($dir)) {
                 continue;
             }
-            $files = glob($dir . '*');
-            foreach ($files as $f) {
+            foreach (glob($dir . '*') ?: [] as $f) {
                 if (is_file($f) && basename($f) !== 'index.html' && basename($f) !== '.htaccess') {
                     @unlink($f);
                 }

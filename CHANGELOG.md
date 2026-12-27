@@ -2,6 +2,14 @@
 
 ## 2026-12-28
 
+### Fungsi update GitHub diperkuat
+- Fix: updater kini memeriksa syarat PHP paket baru (dari `composer.json` paket) terhadap PHP server **sebelum menimpa berkas apa pun**; bila tidak cocok update dibatalkan dengan pesan jelas, sehingga kejadian error 500 karena naik syarat PHP tidak terulang. Halaman cek update juga menampilkan syarat PHP paket terbaru.
+- Fix: backup sebelum update kini menyertakan `vendor/` dan dump database (`.sql`); update dibatalkan bila salah satu backup gagal. Nama berkas backup memakai acak 32 hex dan folder backup diberi `index.html` selain `.htaccess` (pengguna nginx wajib aturan deny, lihat README).
+- Fix: kegagalan migrasi database kini membuat update berstatus **gagal** (sebelumnya hanya dicatat di log dan tetap dilaporkan berhasil; metode migrasi yang dipanggil pun tidak ada, kini memakai jalur `cek_migrasi()` aplikasi).
+- Fix: update menyinkronkan berkas — berkas lama di folder sistem yang tidak ada lagi di paket baru dihapus (folder `desa/` dan berkas di root tidak pernah dihapus), dan paket diunduh terpin ke commit yang dicek, bukan ujung branch.
+- Fix: kegagalan sesudah penyalinan/migrasi memicu **rollback otomatis** kode dari backup (dan database bila tahap migrasi) lalu status gagal beserta log; sebelumnya situs bisa tertinggal campuran versi lama-baru.
+- Fix: preflight updater memeriksa ekstensi `zip`/`curl`, izin tulis, dan ruang disk (minimal 256 MB dan cukup untuk backup + paket) sebelum mulai. Metode `git pull` dihapus agar semua instalasi melewati jalur aman yang sama.
+
 ### Dukungan PHP 8.2 dikembalikan
 - Fix: syarat PHP diturunkan dari 8.4 ke **8.2** agar instalasi di server PHP 8.2 (mis. hosting desa) tidak error 500. `composer.json` kini `php: ^8.2` dengan `config.platform.php: 8.2.0` agar lockfile selalu ter-resolve untuk PHP 8.2.
 - `openspout/openspout` 5.18.1 -> 4.28.5 (versi terakhir yang mendukung PHP 8.2; 4.29+ mensyaratkan PHP 8.3+, 5.x PHP 8.4+) dan `spipu/html2pdf` 5.4.0 -> 5.3.3 (5.4.0 mensyaratkan PHP 8.3+). Shim `app/Compat/OpenSpoutCompat.php` disesuaikan ke API OpenSpout 4.28.
