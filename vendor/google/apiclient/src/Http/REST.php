@@ -54,7 +54,7 @@ class REST
     ) {
         $runner = new Runner(
             $config,
-            sprintf('%s %s', $request->getMethod(), (string) $request->getUri()),
+            sprintf('%s %s', $request->getMethod(), (string)$request->getUri()),
             [self::class, 'doExecute'],
             [$client, $request, $expectedClass]
         );
@@ -84,23 +84,11 @@ class REST
             $response = $httpHandler($request);
         } catch (RequestException $e) {
             // if Guzzle throws an exception, catch it and handle the response
-            if (!$e->hasResponse()) {
+            // In Guzzle 7, the response is on RequestException, but in Guzzle 8
+            // it is only on its ResponseException subclass
+            $response = method_exists($e, 'getResponse') ? $e->getResponse() : null;
+            if (null === $response) {
                 throw $e;
-            }
-
-            $response = $e->getResponse();
-            // specific checking for Guzzle 5: convert to PSR7 response
-            if (
-                interface_exists('\GuzzleHttp\Message\ResponseInterface')
-                && $response instanceof \GuzzleHttp\Message\ResponseInterface
-            ) {
-                $response = new Response(
-                    $response->getStatusCode(),
-                    $response->getHeaders() ?: [],
-                    $response->getBody(),
-                    $response->getProtocolVersion(),
-                    $response->getReasonPhrase()
-                );
             }
         }
 
@@ -128,7 +116,7 @@ class REST
         // retry strategy
         if (intVal($code) >= 400) {
             // if we errored out, it should be safe to grab the response body
-            $body = (string) $response->getBody();
+            $body = (string)$response->getBody();
 
             // Check if we received errors, and add those to the Exception for convenience
             throw new GoogleServiceException($body, $code, null, self::getResponseErrors($body));
@@ -154,7 +142,7 @@ class REST
             return '';
         }
 
-        return (string) $response->getBody();
+        return (string)$response->getBody();
     }
 
     private static function determineExpectedClass($expectedClass, ?RequestInterface $request = null)

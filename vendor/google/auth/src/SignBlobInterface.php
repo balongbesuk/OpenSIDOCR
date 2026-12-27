@@ -26,9 +26,10 @@ interface SignBlobInterface extends FetchAuthTokenInterface
      * Sign a string using the method which is best for a given credentials type.
      *
      * @param string $stringToSign The string to sign.
-     * @param bool $forceOpenssl Require use of OpenSSL for local signing. Does
-     *        not apply to signing done using external services. **Defaults to**
-     *        `false`.
+     * @param bool $forceOpenssl **Deprecated.** Local signing always prefers
+     *        OpenSSL when loaded, so this parameter only disables the phpseclib
+     *        fallback and throws if OpenSSL is not installed. Does not apply to
+     *        signing done using external services. **Defaults to** `false`.
      * @return string The resulting signature. Value should be base64-encoded.
      */
     public function signBlob($stringToSign, $forceOpenssl = false);
@@ -36,7 +37,7 @@ interface SignBlobInterface extends FetchAuthTokenInterface
     /**
      * Returns the current Client Name.
      *
-     * @param callable $httpHandler callback which delivers psr7 request, if
+     * @param callable|null $httpHandler callback which delivers psr7 request, if
      *     one is required to obtain a client name.
      * @return string
      */

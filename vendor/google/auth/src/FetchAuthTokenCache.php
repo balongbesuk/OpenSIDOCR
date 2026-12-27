@@ -45,7 +45,7 @@ class FetchAuthTokenCache implements
 
     /**
      * @param FetchAuthTokenInterface $fetcher A credentials fetcher
-     * @param array<mixed> $cacheConfig Configuration for the cache
+     * @param array<mixed>|null $cacheConfig Configuration for the cache
      * @param CacheItemPoolInterface $cache
      */
     public function __construct(
@@ -76,7 +76,7 @@ class FetchAuthTokenCache implements
      * Checks the cache for a valid auth token and fetches the auth tokens
      * from the supplied fetcher.
      *
-     * @param callable $httpHandler callback which delivers psr7 request
+     * @param callable|null $httpHandler callback which delivers psr7 request
      * @return array<mixed> the response
      * @throws \Exception
      */
@@ -98,7 +98,7 @@ class FetchAuthTokenCache implements
      */
     public function getCacheKey()
     {
-        return $this->getFullCacheKey($this->fetcher->getCacheKey());
+        return $this->getFullCacheKey($this->getTokenCacheKey());
     }
 
     /**
@@ -112,7 +112,7 @@ class FetchAuthTokenCache implements
     /**
      * Get the client name from the fetcher.
      *
-     * @param callable $httpHandler An HTTP handler to deliver PSR7 requests.
+     * @param callable|null $httpHandler An HTTP handler to deliver PSR7 requests.
      * @return string
      */
     public function getClientName(?callable $httpHandler = null)
@@ -176,10 +176,10 @@ class FetchAuthTokenCache implements
         return null;
     }
 
-    /*
+    /**
      * Get the Project ID from the fetcher.
      *
-     * @param callable $httpHandler Callback which delivers psr7 request
+     * @param callable|null $httpHandler Callback which delivers psr7 request
      * @return string|null
      * @throws \RuntimeException If the fetcher does not implement
      *     `Google\Auth\ProvidesProjectIdInterface`.
@@ -227,7 +227,7 @@ class FetchAuthTokenCache implements
      *
      * @param array<mixed> $metadata metadata hashmap
      * @param string $authUri optional auth uri
-     * @param callable $httpHandler callback which delivers psr7 request
+     * @param callable|null $httpHandler callback which delivers psr7 request
      * @return array<mixed> updated metadata hashmap
      * @throws \RuntimeException If the fetcher does not implement
      *     `Google\Auth\UpdateMetadataInterface`.
@@ -286,10 +286,7 @@ class FetchAuthTokenCache implements
         //
         // TODO: correct caching; enable the cache to be cleared.
 
-        // if $authUri is set, use it as the cache key
-        $cacheKey = $authUri
-            ? $this->getFullCacheKey($authUri)
-            : $this->fetcher->getCacheKey();
+        $cacheKey = $this->getTokenCacheKey($authUri);
 
         $cached = $this->getCachedValue($cacheKey);
         if (is_array($cached)) {
@@ -316,13 +313,43 @@ class FetchAuthTokenCache implements
     {
         if (isset($authToken['access_token']) ||
             isset($authToken['id_token'])) {
-            // if $authUri is set, use it as the cache key
-            $cacheKey = $authUri
-                ? $this->getFullCacheKey($authUri)
-                : $this->fetcher->getCacheKey();
+            $cacheKey = $this->getTokenCacheKey($authUri);
 
             $this->setCachedValue($cacheKey, $authToken);
         }
+    }
+
+    /**
+     * Builds the unhashed cache key combining fetcher identity, optional
+     * auth URI, and non-default universe domain.
+     *
+     * @param string|null $authUri
+     * @return string|null
+     */
+    private function getTokenCacheKey(?string $authUri = null): ?string
+    {
+        $fetcherKey = $this->fetcher->getCacheKey();
+        if (is_null($fetcherKey)) {
+            return null;
+        }
+
+        $parts = [$fetcherKey];
+        if ($authUri) {
+            $parts[] = $authUri;
+        }
+
+        if ($this->fetcher instanceof GetUniverseDomainInterface
+            && !$this->fetcher instanceof Credentials\GCECredentials
+        ) {
+            $universeDomain = $this->fetcher->getUniverseDomain();
+            // Omit the default universe domain to preserve existing cache keys
+            // and avoid unnecessary cache misses on upgrade.
+            if ($universeDomain !== '' && $universeDomain !== GetUniverseDomainInterface::DEFAULT_UNIVERSE_DOMAIN) {
+                $parts[] = $universeDomain;
+            }
+        }
+
+        return implode('.', $parts);
     }
 
     private function getCachedUniverseDomain(GetUniverseDomainInterface $fetcher): string

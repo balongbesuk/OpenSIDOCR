@@ -2,6 +2,11 @@
 
 ## 2026-12-27
 
+### Warning Dependabot sisa (Carbon, php-jwt, TinyMCE)
+- Security: `nesbot/carbon` 2.73.0 -> 2.74.0, `google/apiclient` 2.16.1 -> 2.20.3, `google/auth` 1.37.2 -> 1.56.1, dan `firebase/php-jwt` 6.10.0 -> 7.3.1 (menutup advisory validasi panjang kunci php-jwt); `composer.lock` dan `vendor/` disinkronkan manual, Guzzle tetap 7.x dan Monolog tetap 2.x agar kompatibel dengan kode aplikasi.
+- Security: manifest lama TinyMCE di `assets/js/tinymce-651/` dihapus dan sisa plugin lama dibersihkan; aset editor yang dipakai tetap TinyMCE 8.12.0.
+- Sisa advisory: nesbot/carbon 2.x (4 advisory DoS kuadratik, fix hanya di Carbon 3.15.2+ sedangkan illuminate/database 8 mensyaratkan Carbon ^2; jalur format/durasi dari input panjang tidak ada di aplikasi ini) dan tecnickcom/tcpdf 6.x (SSRF resource remote, tanpa patch di 6.x).
+
 ### Dropdown Tujuan Pindah di popup pindah KK
 - Fix: daftar pilihan Tujuan Pindah (dan Kepala KK Baru) tidak lagi melayang menutupi form. Penyebabnya `dropdownParent: $('#modalBox')` membuat posisi dropdown Select2 meleset sejauh scroll modal; kini dropdown ditempel ke body agar mengikuti field, dan kotak pencarian Select2 dimatikan karena pilihannya sedikit.
 
