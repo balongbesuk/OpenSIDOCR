@@ -138,7 +138,12 @@
 <script>
 $(document).ready(function() {
 	if ($.fn.select2) {
-		$('.select2').select2({ dropdownParent: $('#modalBox') });
+		// Tanpa dropdownParent: modal yang bisa di-scroll membuat posisi
+		// dropdown Select2 meleset sejauh scroll modal, sehingga daftar
+		// pilihan melayang menutupi form. Dropdown ditempel ke body agar
+		// posisinya mengikuti field; pencarian dimatikan (pilihan sedikit)
+		// supaya fokus tidak berebut dengan modal Bootstrap.
+		$('.select2').select2({ minimumResultsForSearch: Infinity });
 	}
 
 	if ($.fn.datetimepicker) {

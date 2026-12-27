@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+### Dropdown Tujuan Pindah di popup pindah KK
+- Fix: daftar pilihan Tujuan Pindah (dan Kepala KK Baru) tidak lagi melayang menutupi form. Penyebabnya `dropdownParent: $('#modalBox')` membuat posisi dropdown Select2 meleset sejauh scroll modal; kini dropdown ditempel ke body agar mengikuti field, dan kotak pencarian Select2 dimatikan karena pilihannya sedikit.
+
 ### Pratinjau OCR KK dikembalikan seperti semula
 - Fix: pratinjau impor KK kembali read-only seperti sebelum perubahan isi manual (kolom header/anggota ditampilkan sebagai teks, hanya NIK tidak 16 digit yang bisa dikoreksi), dan field OCR yang tidak terbaca kembali memakai nilai bawaan lama (agama/pendidikan/pekerjaan/jenis kelamin/hubungan/status kawin/RT/RW/tanggal cetak/golongan darah/kewarganegaraan). Perbaikan keamanan lain tetap berlaku: output pratinjau di-escape, hasil parse disimpan di sesi server, dan simpan tetap divalidasi.
 
