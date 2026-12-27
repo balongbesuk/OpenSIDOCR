@@ -1,281 +1,259 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\XLSX\Entity;
 
 use OpenSpout\Common\Exception\InvalidArgumentException;
 use OpenSpout\Reader\XLSX\Helper\CellHelper;
+use OpenSpout\Writer\Common\Entity\SheetViewInterface;
 
-class SheetView
+final readonly class SheetView implements SheetViewInterface
 {
-    /** @var bool */
-    protected $showFormulas = false;
-
-    /** @var bool */
-    protected $showGridLines = true;
-
-    /** @var bool */
-    protected $showRowColHeaders = true;
-
-    /** @var bool */
-    protected $showZeroes = true;
-
-    /** @var bool */
-    protected $rightToLeft = false;
-
-    /** @var bool */
-    protected $tabSelected = false;
-
-    /** @var bool */
-    protected $showOutlineSymbols = true;
-
-    /** @var bool */
-    protected $defaultGridColor = true;
-
-    /** @var string */
-    protected $view = 'normal';
-
-    /** @var string */
-    protected $topLeftCell = 'A1';
-
-    /** @var int */
-    protected $colorId = 64;
-
-    /** @var int */
-    protected $zoomScale = 100;
-
-    /** @var int */
-    protected $zoomScaleNormal = 100;
-
-    /** @var int */
-    protected $zoomScalePageLayoutView = 100;
-
-    /** @var int */
-    protected $workbookViewId = 0;
-
-    /** @var int */
-    protected $freezeRow = 0;
-
-    /** @var string */
-    protected $freezeColumn = 'A';
-
     /**
-     * @return $this
+     * @param non-empty-string $view
+     * @param non-empty-string $topLeftCell
+     * @param non-negative-int $colorId
+     * @param non-negative-int $zoomScale
+     * @param non-negative-int $zoomScaleNormal
+     * @param non-negative-int $zoomScalePageLayoutView
+     * @param non-negative-int $workbookViewId
+     * @param non-negative-int $freezeRow
+     * @param non-empty-string $freezeColumn
      */
-    public function setShowFormulas(bool $showFormulas): self
-    {
-        $this->showFormulas = $showFormulas;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setShowGridLines(bool $showGridLines): self
-    {
-        $this->showGridLines = $showGridLines;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setShowRowColHeaders(bool $showRowColHeaders): self
-    {
-        $this->showRowColHeaders = $showRowColHeaders;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setShowZeroes(bool $showZeroes): self
-    {
-        $this->showZeroes = $showZeroes;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setRightToLeft(bool $rightToLeft): self
-    {
-        $this->rightToLeft = $rightToLeft;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setTabSelected(bool $tabSelected): self
-    {
-        $this->tabSelected = $tabSelected;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setShowOutlineSymbols(bool $showOutlineSymbols): self
-    {
-        $this->showOutlineSymbols = $showOutlineSymbols;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setDefaultGridColor(bool $defaultGridColor): self
-    {
-        $this->defaultGridColor = $defaultGridColor;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setView(string $view): self
-    {
-        $this->view = $view;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setTopLeftCell(string $topLeftCell): self
-    {
-        $this->topLeftCell = $topLeftCell;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setColorId(int $colorId): self
-    {
-        $this->colorId = $colorId;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setZoomScale(int $zoomScale): self
-    {
-        $this->zoomScale = $zoomScale;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setZoomScaleNormal(int $zoomScaleNormal): self
-    {
-        $this->zoomScaleNormal = $zoomScaleNormal;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setZoomScalePageLayoutView(int $zoomScalePageLayoutView): self
-    {
-        $this->zoomScalePageLayoutView = $zoomScalePageLayoutView;
-
-        return $this;
-    }
-
-    /**
-     * @return $this
-     */
-    public function setWorkbookViewId(int $workbookViewId): self
-    {
-        $this->workbookViewId = $workbookViewId;
-
-        return $this;
-    }
-
-    /**
-     * @param int $freezeRow Set to 2 to fix the first row
-     *
-     * @return $this
-     */
-    public function setFreezeRow(int $freezeRow): self
-    {
-        if ($freezeRow < 1) {
-            throw new InvalidArgumentException('Freeze row must be a positive integer', 1589543073);
+    public function __construct(
+        public bool $showFormulas = false,
+        public bool $showGridLines = true,
+        public bool $showRowColHeaders = true,
+        public bool $showZeros = true,
+        public bool $rightToLeft = false,
+        public bool $tabSelected = false,
+        public bool $showOutlineSymbols = true,
+        public bool $defaultGridColor = true,
+        public string $view = 'normal',
+        public string $topLeftCell = 'A1',
+        public int $colorId = 64,
+        public int $zoomScale = 100,
+        public int $zoomScaleNormal = 100,
+        public int $zoomScalePageLayoutView = 100,
+        public int $workbookViewId = 0,
+        public int $freezeRow = 0,
+        public string $freezeColumn = 'A',
+    ) {
+        if ($this->freezeRow < 0) {
+            throw new InvalidArgumentException('Freeze row must be a positive integer');
         }
+        if ($this->freezeColumn !== strtoupper($this->freezeColumn)) {
+            throw new InvalidArgumentException('Freeze column must be provided uppercase');
+        }
+    }
 
-        $this->freezeRow = $freezeRow;
+    public function withShowFormulas(bool $showFormulas): self
+    {
+        $values = get_object_vars($this);
+        $values['showFormulas'] = $showFormulas;
 
-        return $this;
+        return new self(...$values);
+    }
+
+    public function withShowGridLines(bool $showGridLines): self
+    {
+        $values = get_object_vars($this);
+        $values['showGridLines'] = $showGridLines;
+
+        return new self(...$values);
+    }
+
+    public function withShowRowColHeaders(bool $showRowColHeaders): self
+    {
+        $values = get_object_vars($this);
+        $values['showRowColHeaders'] = $showRowColHeaders;
+
+        return new self(...$values);
+    }
+
+    public function withShowZeros(bool $showZeros): self
+    {
+        $values = get_object_vars($this);
+        $values['showZeros'] = $showZeros;
+
+        return new self(...$values);
+    }
+
+    public function withRightToLeft(bool $rightToLeft): self
+    {
+        $values = get_object_vars($this);
+        $values['rightToLeft'] = $rightToLeft;
+
+        return new self(...$values);
+    }
+
+    public function withTabSelected(bool $tabSelected): self
+    {
+        $values = get_object_vars($this);
+        $values['tabSelected'] = $tabSelected;
+
+        return new self(...$values);
+    }
+
+    public function withShowOutlineSymbols(bool $showOutlineSymbols): self
+    {
+        $values = get_object_vars($this);
+        $values['showOutlineSymbols'] = $showOutlineSymbols;
+
+        return new self(...$values);
+    }
+
+    public function withDefaultGridColor(bool $defaultGridColor): self
+    {
+        $values = get_object_vars($this);
+        $values['defaultGridColor'] = $defaultGridColor;
+
+        return new self(...$values);
+    }
+
+    public function withView(string $view): self
+    {
+        $values = get_object_vars($this);
+        $values['view'] = $view;
+
+        return new self(...$values);
+    }
+
+    public function withTopLeftCell(string $topLeftCell): self
+    {
+        $values = get_object_vars($this);
+        $values['topLeftCell'] = $topLeftCell;
+
+        return new self(...$values);
+    }
+
+    public function withColorId(int $colorId): self
+    {
+        $values = get_object_vars($this);
+        $values['colorId'] = $colorId;
+
+        return new self(...$values);
+    }
+
+    public function withZoomScale(int $zoomScale): self
+    {
+        $values = get_object_vars($this);
+        $values['zoomScale'] = $zoomScale;
+
+        return new self(...$values);
+    }
+
+    public function withZoomScaleNormal(int $zoomScaleNormal): self
+    {
+        $values = get_object_vars($this);
+        $values['zoomScaleNormal'] = $zoomScaleNormal;
+
+        return new self(...$values);
+    }
+
+    public function withZoomScalePageLayoutView(int $zoomScalePageLayoutView): self
+    {
+        $values = get_object_vars($this);
+        $values['zoomScalePageLayoutView'] = $zoomScalePageLayoutView;
+
+        return new self(...$values);
+    }
+
+    public function withWorkbookViewId(int $workbookViewId): self
+    {
+        $values = get_object_vars($this);
+        $values['workbookViewId'] = $workbookViewId;
+
+        return new self(...$values);
+    }
+
+    /**
+     * @param positive-int $freezeRow Set to 2 to fix the first row
+     */
+    public function withFreezeRow(int $freezeRow): self
+    {
+        $values = get_object_vars($this);
+        $values['freezeRow'] = $freezeRow;
+
+        return new self(...$values);
     }
 
     /**
      * @param string $freezeColumn Set to B to fix the first column
-     *
-     * @return $this
      */
-    public function setFreezeColumn(string $freezeColumn): self
+    public function withFreezeColumn(string $freezeColumn): self
     {
-        $this->freezeColumn = strtoupper($freezeColumn);
+        $values = get_object_vars($this);
+        $values['freezeColumn'] = $freezeColumn;
 
-        return $this;
+        return new self(...$values);
     }
 
     public function getXml(): string
     {
-        return '<sheetView'.$this->getSheetViewAttributes().'>'.
-        $this->getFreezeCellPaneXml().
-        '</sheetView>';
+        return '<sheetView'.$this->getSheetViewAttributes().'>'
+        .$this->getFreezeCellPaneXml()
+        .'</sheetView>';
     }
 
-    protected function getSheetViewAttributes(): string
+    private function getSheetViewAttributes(): string
     {
-        // Get class properties
-        $propertyValues = get_object_vars($this);
-        unset($propertyValues['freezeRow'], $propertyValues['freezeColumn']);
-
-        return $this->generateAttributes($propertyValues);
+        return $this->generateAttributes([
+            'showFormulas' => $this->showFormulas,
+            'showGridLines' => $this->showGridLines,
+            'showRowColHeaders' => $this->showRowColHeaders,
+            'showZeros' => $this->showZeros,
+            'rightToLeft' => $this->rightToLeft,
+            'tabSelected' => $this->tabSelected,
+            'showOutlineSymbols' => $this->showOutlineSymbols,
+            'defaultGridColor' => $this->defaultGridColor,
+            'view' => $this->view,
+            'topLeftCell' => $this->topLeftCell,
+            'colorId' => $this->colorId,
+            'zoomScale' => $this->zoomScale,
+            'zoomScaleNormal' => $this->zoomScaleNormal,
+            'zoomScalePageLayoutView' => $this->zoomScalePageLayoutView,
+            'workbookViewId' => $this->workbookViewId,
+        ]);
     }
 
-    protected function getFreezeCellPaneXml(): string
+    private function getFreezeCellPaneXml(): string
     {
         if ($this->freezeRow < 2 && 'A' === $this->freezeColumn) {
             return '';
         }
 
         $columnIndex = CellHelper::getColumnIndexFromCellIndex($this->freezeColumn.'1');
+        // A freeze row of 0 or 1 means no rows are frozen, so the visible cell must be in row 1.
+        $freezeRow = max(1, $this->freezeRow);
 
-        return '<pane'.$this->generateAttributes([
-            'xSplit' => $columnIndex,
-            'ySplit' => $this->freezeRow - 1,
-            'topLeftCell' => $this->freezeColumn.$this->freezeRow,
-            'activePane' => 'bottomRight',
-            'state' => 'frozen',
-        ]).'/>';
+        $attributes = [];
+        if ($columnIndex > 0) {
+            $attributes['xSplit'] = $columnIndex;
+        }
+        if ($freezeRow > 1) {
+            $attributes['ySplit'] = $freezeRow - 1;
+        }
+
+        $attributes['topLeftCell'] = $this->freezeColumn.$freezeRow;
+        $attributes['activePane'] = match (true) {
+            $columnIndex > 0 && $freezeRow > 1 => 'bottomRight',
+            $columnIndex > 0 => 'topRight',
+            default => 'bottomLeft',
+        };
+        $attributes['state'] = 'frozen';
+
+        return '<pane'.$this->generateAttributes($attributes).'/>';
     }
 
     /**
-     * @param array $data with key containing the attribute name and value containing the attribute value
+     * @param array<string, bool|int|string> $data with key containing the attribute name and value containing the attribute value
      */
-    protected function generateAttributes(array $data): string
+    private function generateAttributes(array $data): string
     {
         // Create attribute for each key
-        $attributes = array_map(function ($key, $value) {
+        $attributes = array_map(static function (string $key, bool|int|string $value): string {
             if (\is_bool($value)) {
                 $value = $value ? 'true' : 'false';
             }

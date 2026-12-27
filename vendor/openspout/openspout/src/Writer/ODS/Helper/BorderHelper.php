@@ -1,9 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\ODS\Helper;
 
 use OpenSpout\Common\Entity\Style\Border;
 use OpenSpout\Common\Entity\Style\BorderPart;
+use OpenSpout\Common\Entity\Style\BorderStyle;
+use OpenSpout\Common\Entity\Style\BorderWidth;
 
 /**
  * The fo:border, fo:border-top, fo:border-bottom, fo:border-left and fo:border-right attributes
@@ -16,48 +20,37 @@ use OpenSpout\Common\Entity\Style\BorderPart;
  * fo:border-bottom="0.74pt solid #ffc000" style:diagonal-bl-tr="none"
  * style:diagonal-tl-br="none" fo:border-left="none" fo:border-right="none"
  * style:rotation-align="none" fo:border-top="none"/>
+ *
+ * @internal
  */
-class BorderHelper
+final readonly class BorderHelper
 {
-    /**
-     * Width mappings.
-     *
-     * @var array
-     */
-    protected static $widthMap = [
-        Border::WIDTH_THIN => '0.75pt',
-        Border::WIDTH_MEDIUM => '1.75pt',
-        Border::WIDTH_THICK => '2.5pt',
+    public const array widthMap = [
+        BorderWidth::THIN->name => '0.75pt',
+        BorderWidth::MEDIUM->name => '1.75pt',
+        BorderWidth::THICK->name => '2.5pt',
     ];
 
-    /**
-     * Style mapping.
-     *
-     * @var array
-     */
-    protected static $styleMap = [
-        Border::STYLE_SOLID => 'solid',
-        Border::STYLE_DASHED => 'dashed',
-        Border::STYLE_DOTTED => 'dotted',
-        Border::STYLE_DOUBLE => 'double',
+    public const array styleMap = [
+        BorderStyle::SOLID->name => 'solid',
+        BorderStyle::DASHED->name => 'dashed',
+        BorderStyle::DOTTED->name => 'dotted',
+        BorderStyle::DOUBLE->name => 'double',
     ];
 
-    /**
-     * @return string
-     */
-    public static function serializeBorderPart(BorderPart $borderPart)
+    public static function serializeBorderPart(BorderPart $borderPart): string
     {
         $definition = 'fo:border-%s="%s"';
 
-        if (Border::STYLE_NONE === $borderPart->getStyle()) {
-            $borderPartDefinition = sprintf($definition, $borderPart->getName(), 'none');
+        if (BorderStyle::NONE === $borderPart->style) {
+            $borderPartDefinition = \sprintf($definition, $borderPart->name->value, 'none');
         } else {
             $attributes = [
-                self::$widthMap[$borderPart->getWidth()],
-                self::$styleMap[$borderPart->getStyle()],
-                '#'.$borderPart->getColor(),
+                self::widthMap[$borderPart->width->name],
+                self::styleMap[$borderPart->style->name],
+                '#'.$borderPart->color,
             ];
-            $borderPartDefinition = sprintf($definition, $borderPart->getName(), implode(' ', $attributes));
+            $borderPartDefinition = \sprintf($definition, $borderPart->name->value, implode(' ', $attributes));
         }
 
         return $borderPartDefinition;

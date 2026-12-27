@@ -1,12 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\Common\Manager\Style;
 
-use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Style\Style;
 
 /**
- * Interface StyleHManagernterface.
+ * @internal
  */
 interface StyleManagerInterface
 {
@@ -16,15 +17,7 @@ interface StyleManagerInterface
      *
      * @param Style $style The style to be registered
      *
-     * @return Style the registered style, updated with an internal ID
+     * @return non-negative-int
      */
-    public function registerStyle($style);
-
-    /**
-     * Apply additional styles if the given row needs it.
-     * Typically, set "wrap text" if a cell contains a new line.
-     *
-     * @return PossiblyUpdatedStyle The eventually updated style
-     */
-    public function applyExtraStylesIfNeeded(Cell $cell): PossiblyUpdatedStyle;
+    public function registerStyle(Style $style): int;
 }

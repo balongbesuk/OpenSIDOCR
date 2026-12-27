@@ -1,41 +1,42 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\ODS\Manager\Style;
 
+use OpenSpout\Common\Entity\Style\Border;
 use OpenSpout\Common\Entity\Style\BorderPart;
 use OpenSpout\Common\Entity\Style\CellAlignment;
-use OpenSpout\Common\Manager\OptionsManagerInterface;
-use OpenSpout\Writer\Common\Entity\Options;
+use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
+use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\Common\AbstractOptions;
+use OpenSpout\Writer\Common\ColumnAttributesResolver;
+use OpenSpout\Writer\Common\Entity\Sheet;
 use OpenSpout\Writer\Common\Entity\Worksheet;
-use OpenSpout\Writer\Common\Manager\ManagesCellSize;
+use OpenSpout\Writer\Common\Manager\Style\AbstractStyleManager as CommonStyleManager;
 use OpenSpout\Writer\ODS\Helper\BorderHelper;
 
 /**
- * Manages styles to be applied to a cell.
+ * @internal
+ *
+ * @property StyleRegistry $styleRegistry
  */
-class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
+final readonly class StyleManager extends CommonStyleManager
 {
-    use ManagesCellSize;
+    private AbstractOptions $options;
 
-    /** @var StyleRegistry */
-    protected $styleRegistry;
-
-    public function __construct(StyleRegistry $styleRegistry, OptionsManagerInterface $optionsManager)
+    public function __construct(StyleRegistry $styleRegistry, AbstractOptions $options)
     {
         parent::__construct($styleRegistry);
-        $this->setDefaultColumnWidth($optionsManager->getOption(Options::DEFAULT_COLUMN_WIDTH));
-        $this->setDefaultRowHeight($optionsManager->getOption(Options::DEFAULT_ROW_HEIGHT));
-        $this->columnWidths = $optionsManager->getOption(Options::COLUMN_WIDTHS) ?? [];
+        $this->options = $options;
     }
 
     /**
      * Returns the content of the "styles.xml" file, given a list of styles.
      *
      * @param int $numWorksheets Number of worksheets created
-     *
-     * @return string
      */
-    public function getStylesXMLFileContent($numWorksheets)
+    public function getStylesXMLFileContent(int $numWorksheets): string
     {
         $content = <<<'EOD'
             <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -56,10 +57,8 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the contents of the "<office:font-face-decls>" section, inside "content.xml" file.
-     *
-     * @return string
      */
-    public function getContentXmlFontFaceSectionContent()
+    public function getContentXmlFontFaceSectionContent(): string
     {
         $content = '<office:font-face-decls>';
         foreach ($this->styleRegistry->getUsedFonts() as $fontName) {
@@ -74,20 +73,18 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
      * Returns the contents of the "<office:automatic-styles>" section, inside "content.xml" file.
      *
      * @param Worksheet[] $worksheets
-     *
-     * @return string
      */
-    public function getContentXmlAutomaticStylesSectionContent($worksheets)
+    public function getContentXmlAutomaticStylesSectionContent(array $worksheets): string
     {
         $content = '<office:automatic-styles>';
 
-        foreach ($this->styleRegistry->getRegisteredStyles() as $style) {
-            $content .= $this->getStyleSectionContent($style);
+        foreach ($this->styleRegistry->getRegisteredStyles() as $styleId => $style) {
+            $content .= $this->getStyleSectionContent($styleId, $style);
         }
 
-        $useOptimalRowHeight = empty($this->defaultRowHeight) ? 'true' : 'false';
-        $defaultRowHeight = empty($this->defaultRowHeight) ? '15pt' : "{$this->defaultRowHeight}pt";
-        $defaultColumnWidth = empty($this->defaultColumnWidth) ? '' : "style:column-width=\"{$this->defaultColumnWidth}pt\"";
+        $useOptimalRowHeight = null === $this->options->DEFAULT_ROW_HEIGHT ? 'true' : 'false';
+        $defaultRowHeight = null === $this->options->DEFAULT_ROW_HEIGHT ? '15pt' : "{$this->options->DEFAULT_ROW_HEIGHT}pt";
+        $defaultColumnWidth = null === $this->options->DEFAULT_COLUMN_WIDTH ? '' : "style:column-width=\"{$this->options->DEFAULT_COLUMN_WIDTH}pt\"";
 
         $content .= <<<EOD
             <style:style style:family="table-column" style:name="default-column-style">
@@ -109,14 +106,7 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
                 EOD;
         }
 
-        // Sort column widths since ODS cares about order
-        usort($this->columnWidths, function ($a, $b) {
-            if ($a[0] === $b[0]) {
-                return 0;
-            }
-
-            return ($a[0] < $b[0]) ? -1 : 1;
-        });
+        $this->options->resolveIntervals();
         $content .= $this->getTableColumnStylesXMLContent();
 
         $content .= '</office:automatic-styles>';
@@ -126,15 +116,15 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     public function getTableColumnStylesXMLContent(): string
     {
-        if (empty($this->columnWidths)) {
+        if ([] === $this->options->getColumnWidths()) {
             return '';
         }
 
         $content = '';
-        foreach ($this->columnWidths as $styleIndex => $entry) {
+        foreach ($this->options->getColumnWidths() as $styleIndex => $columnWidth) {
             $content .= <<<EOD
                 <style:style style:family="table-column" style:name="co{$styleIndex}">
-                    <style:table-column-properties fo:break-before="auto" style:use-optimal-column-width="false" style:column-width="{$entry[2]}pt"/>
+                    <style:table-column-properties fo:break-before="auto" style:use-optimal-column-width="false" style:column-width="{$columnWidth->width}pt"/>
                 </style:style>
                 EOD;
         }
@@ -142,48 +132,86 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
         return $content;
     }
 
-    public function getStyledTableColumnXMLContent(int $maxNumColumns): string
+    public function getStyledTableColumnXMLContent(int $maxNumColumns, Sheet $sheet): string
     {
-        if (empty($this->columnWidths)) {
+        $columnWidths = $this->options->getColumnWidths();
+        $collapsedColumns = self::buildCollapsedColumnMap($sheet);
+
+        if ([] === $columnWidths && [] === $collapsedColumns) {
             return '';
         }
 
         $content = '';
-        foreach ($this->columnWidths as $styleIndex => $entry) {
-            $numCols = $entry[1] - $entry[0] + 1;
-            $content .= <<<EOD
-                <table:table-column table:default-cell-style-name='Default' table:style-name="co{$styleIndex}" table:number-columns-repeated="{$numCols}"/>
-                EOD;
+        $currentCol = 1;
+        foreach ($columnWidths as $styleIndex => $columnWidth) {
+            if ($currentCol < $columnWidth->start) {
+                $content .= self::renderTableColumns('"ce1"', 'default-column-style', $currentCol, $columnWidth->start - $currentCol, $collapsedColumns);
+            }
+            $numCols = $columnWidth->end - $columnWidth->start + 1;
+            $content .= self::renderTableColumns("'Default'", 'co'.$styleIndex, $columnWidth->start, $numCols, $collapsedColumns);
+            $currentCol = $columnWidth->end + 1;
         }
-        // Note: This assumes the column widths are contiguous and default width is
-        // only applied to columns after the last custom column with a custom width
-        $content .= '<table:table-column table:default-cell-style-name="ce1" table:style-name="default-column-style" table:number-columns-repeated="'.($maxNumColumns - $entry[1]).'"/>';
+
+        if ($currentCol <= $maxNumColumns) {
+            $content .= self::renderTableColumns('"ce1"', 'default-column-style', $currentCol, $maxNumColumns - $currentCol + 1, $collapsedColumns);
+        }
 
         return $content;
     }
 
     /**
-     * Returns the content of the "<office:font-face-decls>" section, inside "styles.xml" file.
+     * Splits a run of columns sharing a style into "<table:table-column>" elements,
+     * adding table:visibility="collapse" to the sub-runs that are hidden or collapsed.
      *
-     * @return string
+     * @param string                    $defaultCellStyle Quoted table:default-cell-style-name value (e.g. "'Default'")
+     * @param positive-int              $startCol
+     * @param array<positive-int, true> $collapsedColumns
      */
-    protected function getFontFaceSectionContent()
+    private static function renderTableColumns(string $defaultCellStyle, string $styleName, int $startCol, int $count, array $collapsedColumns): string
     {
-        $content = '<office:font-face-decls>';
-        foreach ($this->styleRegistry->getUsedFonts() as $fontName) {
-            $content .= '<style:font-face style:name="'.$fontName.'" svg:font-family="'.$fontName.'"/>';
+        $content = '';
+        $endCol = $startCol + $count - 1;
+        $runStart = $startCol;
+        for ($column = $startCol; $column <= $endCol; ++$column) {
+            $runEnds = $column === $endCol
+                || isset($collapsedColumns[$column]) !== isset($collapsedColumns[$column + 1]);
+            if (!$runEnds) {
+                continue;
+            }
+            $repeated = $column - $runStart + 1;
+            $visibility = isset($collapsedColumns[$runStart]) ? ' table:visibility="collapse"' : '';
+            $content .= '<table:table-column table:default-cell-style-name='.$defaultCellStyle.' table:style-name="'.$styleName.'"'.$visibility.' table:number-columns-repeated="'.$repeated.'"/>';
+            $runStart = $column + 1;
         }
-        $content .= '</office:font-face-decls>';
 
         return $content;
+    }
+
+    /**
+     * Builds the set of columns that must be visually collapsed in ODS
+     * (hidden and collapsed both map to table:visibility="collapse").
+     *
+     * @return array<positive-int, true>
+     */
+    private static function buildCollapsedColumnMap(Sheet $sheet): array
+    {
+        $collapsedColumns = [];
+        foreach ((new ColumnAttributesResolver())->resolve($sheet) as $resolvedColumn) {
+            if (true !== $resolvedColumn->hidden && true !== $resolvedColumn->collapsed) {
+                continue;
+            }
+            for ($column = $resolvedColumn->start; $column <= $resolvedColumn->end; ++$column) {
+                $collapsedColumns[$column] = true;
+            }
+        }
+
+        return $collapsedColumns;
     }
 
     /**
      * Returns the content of the "<office:styles>" section, inside "styles.xml" file.
-     *
-     * @return string
      */
-    protected function getStylesSectionContent()
+    private function getStylesSectionContent(): string
     {
         $defaultStyle = $this->getDefaultStyle();
 
@@ -194,48 +222,20 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
                 </number:number-style>
                 <style:style style:data-style-name="N0" style:family="table-cell" style:name="Default">
                     <style:table-cell-properties fo:background-color="transparent" style:vertical-align="automatic"/>
-                    <style:text-properties fo:color="#{$defaultStyle->getFontColor()}"
-                                           fo:font-size="{$defaultStyle->getFontSize()}pt" style:font-size-asian="{$defaultStyle->getFontSize()}pt" style:font-size-complex="{$defaultStyle->getFontSize()}pt"
-                                           style:font-name="{$defaultStyle->getFontName()}" style:font-name-asian="{$defaultStyle->getFontName()}" style:font-name-complex="{$defaultStyle->getFontName()}"/>
+                    <style:text-properties fo:color="#{$defaultStyle->fontColor}"
+                                           fo:font-size="{$defaultStyle->fontSize}pt" style:font-size-asian="{$defaultStyle->fontSize}pt" style:font-size-complex="{$defaultStyle->fontSize}pt"
+                                           style:font-name="{$defaultStyle->fontName}" style:font-name-asian="{$defaultStyle->fontName}" style:font-name-complex="{$defaultStyle->fontName}"/>
                 </style:style>
             </office:styles>
             EOD;
     }
 
     /**
-     * Returns the content of the "<office:automatic-styles>" section, inside "styles.xml" file.
-     *
-     * @param int $numWorksheets Number of worksheets created
-     *
-     * @return string
-     */
-    protected function getAutomaticStylesSectionContent($numWorksheets)
-    {
-        $content = '<office:automatic-styles>';
-
-        for ($i = 1; $i <= $numWorksheets; ++$i) {
-            $content .= <<<EOD
-                <style:page-layout style:name="pm{$i}">
-                    <style:page-layout-properties style:first-page-number="continue" style:print="objects charts drawings" style:table-centering="none"/>
-                    <style:header-style/>
-                    <style:footer-style/>
-                </style:page-layout>
-                EOD;
-        }
-
-        $content .= '</office:automatic-styles>';
-
-        return $content;
-    }
-
-    /**
      * Returns the content of the "<office:master-styles>" section, inside "styles.xml" file.
      *
      * @param int $numWorksheets Number of worksheets created
-     *
-     * @return string
      */
-    protected function getMasterStylesSectionContent($numWorksheets)
+    private function getMasterStylesSectionContent(int $numWorksheets): string
     {
         $content = '<office:master-styles>';
 
@@ -256,15 +256,49 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
     }
 
     /**
-     * Returns the contents of the "<style:style>" section, inside "<office:automatic-styles>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
+     * Returns the content of the "<office:font-face-decls>" section, inside "styles.xml" file.
      */
-    protected function getStyleSectionContent($style)
+    private function getFontFaceSectionContent(): string
     {
-        $styleIndex = $style->getId() + 1; // 1-based
+        $content = '<office:font-face-decls>';
+        foreach ($this->styleRegistry->getUsedFonts() as $fontName) {
+            $content .= '<style:font-face style:name="'.$fontName.'" svg:font-family="'.$fontName.'"/>';
+        }
+        $content .= '</office:font-face-decls>';
+
+        return $content;
+    }
+
+    /**
+     * Returns the content of the "<office:automatic-styles>" section, inside "styles.xml" file.
+     *
+     * @param int $numWorksheets Number of worksheets created
+     */
+    private function getAutomaticStylesSectionContent(int $numWorksheets): string
+    {
+        $content = '<office:automatic-styles>';
+
+        for ($i = 1; $i <= $numWorksheets; ++$i) {
+            $content .= <<<EOD
+                <style:page-layout style:name="pm{$i}">
+                    <style:page-layout-properties style:first-page-number="continue" style:print="objects charts drawings" style:table-centering="none"/>
+                    <style:header-style/>
+                    <style:footer-style/>
+                </style:page-layout>
+                EOD;
+        }
+
+        $content .= '</office:automatic-styles>';
+
+        return $content;
+    }
+
+    /**
+     * Returns the contents of the "<style:style>" section, inside "<office:automatic-styles>" section.
+     */
+    private function getStyleSectionContent(int $styleId, Style $style): string
+    {
+        $styleIndex = $styleId + 1; // 1-based
 
         $content = '<style:style style:data-style-name="N0" style:family="table-cell" style:name="ce'.$styleIndex.'" style:parent-style-name="Default">';
 
@@ -279,14 +313,10 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the contents of the "<style:text-properties>" section, inside "<style:style>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getTextPropertiesSectionContent($style)
+    private function getTextPropertiesSectionContent(Style $style): string
     {
-        if (!$style->shouldApplyFont()) {
+        if (!$style->shouldApplyFont) {
             return '';
         }
 
@@ -297,41 +327,37 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the contents of the fonts definition section, inside "<style:text-properties>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getFontSectionContent($style)
+    private function getFontSectionContent(Style $style): string
     {
         $defaultStyle = $this->getDefaultStyle();
         $content = '';
 
-        $fontColor = $style->getFontColor();
-        if ($fontColor !== $defaultStyle->getFontColor()) {
+        $fontColor = $style->fontColor;
+        if ($fontColor !== $defaultStyle->fontColor) {
             $content .= ' fo:color="#'.$fontColor.'"';
         }
 
-        $fontName = $style->getFontName();
-        if ($fontName !== $defaultStyle->getFontName()) {
+        $fontName = $style->fontName;
+        if ($fontName !== $defaultStyle->fontName) {
             $content .= ' style:font-name="'.$fontName.'" style:font-name-asian="'.$fontName.'" style:font-name-complex="'.$fontName.'"';
         }
 
-        $fontSize = $style->getFontSize();
-        if ($fontSize !== $defaultStyle->getFontSize()) {
+        $fontSize = $style->fontSize;
+        if ($fontSize !== $defaultStyle->fontSize) {
             $content .= ' fo:font-size="'.$fontSize.'pt" style:font-size-asian="'.$fontSize.'pt" style:font-size-complex="'.$fontSize.'pt"';
         }
 
-        if ($style->isFontBold()) {
+        if ($style->fontBold) {
             $content .= ' fo:font-weight="bold" style:font-weight-asian="bold" style:font-weight-complex="bold"';
         }
-        if ($style->isFontItalic()) {
+        if ($style->fontItalic) {
             $content .= ' fo:font-style="italic" style:font-style-asian="italic" style:font-style-complex="italic"';
         }
-        if ($style->isFontUnderline()) {
+        if ($style->fontUnderline) {
             $content .= ' style:text-underline-style="solid" style:text-underline-type="single"';
         }
-        if ($style->isFontStrikethrough()) {
+        if ($style->fontStrikethrough) {
             $content .= ' style:text-line-through-style="solid"';
         }
 
@@ -340,14 +366,10 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the contents of the "<style:paragraph-properties>" section, inside "<style:style>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getParagraphPropertiesSectionContent($style)
+    private function getParagraphPropertiesSectionContent(Style $style): string
     {
-        if (!$style->shouldApplyCellAlignment()) {
+        if (null === $style->cellAlignment) {
             return '';
         }
 
@@ -358,16 +380,31 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the contents of the cell alignment definition for the "<style:paragraph-properties>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getCellAlignmentSectionContent($style)
+    private function getCellAlignmentSectionContent(Style $style): string
     {
-        return sprintf(
+        if (null === $style->cellAlignment) {
+            return '';
+        }
+
+        return \sprintf(
             ' fo:text-align="%s" ',
-            $this->transformCellAlignment($style->getCellAlignment())
+            $this->transformCellAlignment($style->cellAlignment)
+        );
+    }
+
+    /**
+     * Returns the contents of the cell vertical alignment definition for the "<style:paragraph-properties>" section.
+     */
+    private function getCellVerticalAlignmentSectionContent(Style $style): string
+    {
+        if (null === $style->cellVerticalAlignment) {
+            return '';
+        }
+
+        return \sprintf(
+            ' style:vertical-align="%s" ',
+            $this->transformCellVerticalAlignment($style->cellVerticalAlignment)
         );
     }
 
@@ -375,47 +412,47 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
      * Even though "left" and "right" alignments are part of the spec, and interpreted
      * respectively as "start" and "end", using the recommended values increase compatibility
      * with software that will read the created ODS file.
-     *
-     * @param string $cellAlignment
-     *
-     * @return string
      */
-    private function transformCellAlignment($cellAlignment)
+    private function transformCellAlignment(CellAlignment $cellAlignment): string
     {
-        switch ($cellAlignment) {
-            case CellAlignment::LEFT:
-                return 'start';
+        return match ($cellAlignment) {
+            CellAlignment::LEFT => 'start',
+            CellAlignment::RIGHT => 'end',
+            default => $cellAlignment->value,
+        };
+    }
 
-            case CellAlignment::RIGHT:
-                return 'end';
-
-            default:
-                return $cellAlignment;
-        }
+    /**
+     * Spec uses 'middle' rather than 'center'
+     * http://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#__RefHeading__1420236_253892949.
+     */
+    private function transformCellVerticalAlignment(CellVerticalAlignment $cellVerticalAlignment): string
+    {
+        return (CellVerticalAlignment::CENTER === $cellVerticalAlignment)
+            ? 'middle'
+            : $cellVerticalAlignment->value;
     }
 
     /**
      * Returns the contents of the "<style:table-cell-properties>" section, inside "<style:style>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getTableCellPropertiesSectionContent($style)
+    private function getTableCellPropertiesSectionContent(Style $style): string
     {
         $content = '<style:table-cell-properties ';
 
-        if ($style->shouldWrapText()) {
-            $content .= $this->getWrapTextXMLContent();
+        if (null !== $style->shouldWrapText) {
+            $content .= $this->getWrapTextXMLContent($style->shouldWrapText);
         }
 
-        if ($style->shouldApplyBorder()) {
-            $content .= $this->getBorderXMLContent($style);
+        if (null !== ($border = $style->border)) {
+            $content .= $this->getBorderXMLContent($border);
         }
 
-        if ($style->shouldApplyBackgroundColor()) {
-            $content .= $this->getBackgroundColorXMLContent($style);
+        if (null !== ($bgColor = $style->backgroundColor)) {
+            $content .= $this->getBackgroundColorXMLContent($bgColor);
         }
+
+        $content .= $this->getCellVerticalAlignmentSectionContent($style);
 
         $content .= '/>';
 
@@ -424,39 +461,29 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the contents of the wrap text definition for the "<style:table-cell-properties>" section.
-     *
-     * @return string
      */
-    private function getWrapTextXMLContent()
+    private function getWrapTextXMLContent(bool $shouldWrapText): string
     {
-        return ' fo:wrap-option="wrap" style:vertical-align="automatic" ';
+        return ' fo:wrap-option="'.($shouldWrapText ? '' : 'no-').'wrap" style:vertical-align="automatic" ';
     }
 
     /**
      * Returns the contents of the borders definition for the "<style:table-cell-properties>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getBorderXMLContent($style)
+    private function getBorderXMLContent(Border $border): string
     {
-        $borders = array_map(function (BorderPart $borderPart) {
+        $borders = array_map(static function (BorderPart $borderPart) {
             return BorderHelper::serializeBorderPart($borderPart);
-        }, $style->getBorder()->getParts());
+        }, $border->getParts());
 
-        return sprintf(' %s ', implode(' ', $borders));
+        return \sprintf(' %s ', implode(' ', $borders));
     }
 
     /**
      * Returns the contents of the background color definition for the "<style:table-cell-properties>" section.
-     *
-     * @param \OpenSpout\Common\Entity\Style\Style $style
-     *
-     * @return string
      */
-    private function getBackgroundColorXMLContent($style)
+    private function getBackgroundColorXMLContent(string $bgColor): string
     {
-        return sprintf(' fo:background-color="#%s" ', $style->getBackgroundColor());
+        return \sprintf(' fo:background-color="#%s" ', $bgColor);
     }
 }

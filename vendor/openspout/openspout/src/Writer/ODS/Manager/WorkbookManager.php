@@ -1,47 +1,56 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\ODS\Manager;
 
-use OpenSpout\Writer\Common\Entity\Sheet;
-use OpenSpout\Writer\Common\Manager\WorkbookManagerAbstract;
+use OpenSpout\Common\Exception\IOException;
+use OpenSpout\Writer\Common\Entity\Workbook;
+use OpenSpout\Writer\Common\Manager\AbstractWorkbookManager;
+use OpenSpout\Writer\Common\Manager\SheetManager;
 use OpenSpout\Writer\ODS\Helper\FileSystemHelper;
 use OpenSpout\Writer\ODS\Manager\Style\StyleManager;
+use OpenSpout\Writer\ODS\Options;
 
 /**
- * ODS workbook manager, providing the interfaces to work with workbook.
+ * @internal
+ *
+ * @property Options          $options
+ * @property WorksheetManager $worksheetManager
+ * @property StyleManager     $styleManager
+ * @property FileSystemHelper $fileSystemHelper
  */
-class WorkbookManager extends WorkbookManagerAbstract
+final class WorkbookManager extends AbstractWorkbookManager
 {
     /**
      * Maximum number of rows a ODS sheet can contain.
      *
      * @see https://ask.libreoffice.org/en/question/8631/upper-limit-to-number-of-rows-in-calc/
      */
-    protected static $maxRowsPerWorksheet = 1048576;
+    private static int $maxRowsPerWorksheet = 1048576;
 
-    /** @var WorksheetManager Object used to manage worksheets */
-    protected $worksheetManager;
-
-    /** @var FileSystemHelper Helper to perform file system operations */
-    protected $fileSystemHelper;
-
-    /** @var StyleManager Manages styles */
-    protected $styleManager;
-
-    /**
-     * @return string The file path where the data for the given sheet will be stored
-     */
-    public function getWorksheetFilePath(Sheet $sheet)
-    {
-        $sheetsContentTempFolder = $this->fileSystemHelper->getSheetsContentTempFolder();
-
-        return $sheetsContentTempFolder.'/sheet'.$sheet->getIndex().'.xml';
+    public function __construct(
+        Workbook $workbook,
+        Options $options,
+        WorksheetManager $worksheetManager,
+        StyleManager $styleManager,
+        FileSystemHelper $fileSystemHelper,
+        SheetManager $sheetManager
+    ) {
+        parent::__construct(
+            $workbook,
+            $options,
+            $worksheetManager,
+            $styleManager,
+            $fileSystemHelper,
+            $sheetManager
+        );
     }
 
     /**
      * @return int Maximum number of rows/columns a sheet can contain
      */
-    protected function getMaxRowsPerWorksheet()
+    protected function getMaxRowsPerWorksheet(): int
     {
         return self::$maxRowsPerWorksheet;
     }
@@ -50,8 +59,10 @@ class WorkbookManager extends WorkbookManagerAbstract
      * Writes all the necessary files to disk and zip them together to create the final file.
      *
      * @param resource $finalFilePointer Pointer to the spreadsheet that will be created
+     *
+     * @throws IOException
      */
-    protected function writeAllFilesToDiskAndZipThem($finalFilePointer)
+    protected function writeAllFilesToDiskAndZipThem($finalFilePointer): void
     {
         $worksheets = $this->getWorksheets();
         $numWorksheets = \count($worksheets);
@@ -60,6 +71,7 @@ class WorkbookManager extends WorkbookManagerAbstract
             ->createContentFile($this->worksheetManager, $this->styleManager, $worksheets)
             ->deleteWorksheetTempFolder()
             ->createStylesFile($this->styleManager, $numWorksheets)
+            ->createSettingsFile($worksheets)
             ->zipRootFolderAndCopyToStream($finalFilePointer)
         ;
     }

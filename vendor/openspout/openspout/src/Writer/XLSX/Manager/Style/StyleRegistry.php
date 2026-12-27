@@ -1,20 +1,23 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\XLSX\Manager\Style;
 
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\Common\Manager\Style\AbstractStyleRegistry as CommonStyleRegistry;
 
 /**
- * Registry for all used styles.
+ * @internal
  */
-class StyleRegistry extends \OpenSpout\Writer\Common\Manager\Style\StyleRegistry
+class StyleRegistry extends CommonStyleRegistry
 {
     /**
-     * @see https://msdn.microsoft.com/en-us/library/ff529597(v=office.12).aspx
+     * Mapping between built-in format and the associated numFmtId.
      *
-     * @var array Mapping between built-in format and the associated numFmtId
+     * @see https://msdn.microsoft.com/en-us/library/ff529597(v=office.12).aspx
      */
-    protected static $builtinNumFormatToIdMapping = [
+    private const builtinNumFormatToIdMapping = [
         'General' => 0,
         '0' => 1,
         '0.00' => 2,
@@ -64,15 +67,11 @@ class StyleRegistry extends \OpenSpout\Writer\Common\Manager\Style\StyleRegistry
         't# ??/??' => 70,
     ];
 
-    /**
-     * @var array
-     */
-    protected $registeredFormats = [];
+    /** @var array<string, int> */
+    private array $registeredFormats = [];
 
-    /**
-     * @var array [STYLE_ID] => [FORMAT_ID] maps a style to a format declaration
-     */
-    protected $styleIdToFormatsMappingTable = [];
+    /** @var array<int, int> [STYLE_ID] => [FORMAT_ID] maps a style to a format declaration */
+    private array $styleIdToFormatsMappingTable = [];
 
     /**
      * If the numFmtId is lower than 0xA4 (164 in decimal)
@@ -81,17 +80,13 @@ class StyleRegistry extends \OpenSpout\Writer\Common\Manager\Style\StyleRegistry
      *
      * @var int the fill index counter for custom fills
      */
-    protected $formatIndex = 164;
+    private int $formatIndex = 164;
 
-    /**
-     * @var array
-     */
-    protected $registeredFills = [];
+    /** @var array<string, int> */
+    private array $registeredFills = [];
 
-    /**
-     * @var array [STYLE_ID] => [FILL_ID] maps a style to a fill declaration
-     */
-    protected $styleIdToFillMappingTable = [];
+    /** @var array<int, int> [STYLE_ID] => [FILL_ID] maps a style to a fill declaration */
+    private array $styleIdToFillMappingTable = [];
 
     /**
      * Excel preserves two default fills with index 0 and 1
@@ -99,178 +94,144 @@ class StyleRegistry extends \OpenSpout\Writer\Common\Manager\Style\StyleRegistry
      *
      * @var int the fill index counter for custom fills
      */
-    protected $fillIndex = 2;
+    private int $fillIndex = 2;
+
+    /** @var array<string, int> */
+    private array $registeredBorders = [];
+
+    /** @var array<int, int> [STYLE_ID] => [BORDER_ID] maps a style to a border declaration */
+    private array $styleIdToBorderMappingTable = [];
 
     /**
-     * @var array
-     */
-    protected $registeredBorders = [];
-
-    /**
-     * @var array [STYLE_ID] => [BORDER_ID] maps a style to a border declaration
-     */
-    protected $styleIdToBorderMappingTable = [];
-
-    /**
-     * XLSX specific operations on the registered styles.
-     *
-     * @return Style
-     */
-    public function registerStyle(Style $style)
-    {
-        if ($style->isRegistered()) {
-            return $style;
-        }
-
-        $registeredStyle = parent::registerStyle($style);
-        $this->registerFill($registeredStyle);
-        $this->registerFormat($registeredStyle);
-        $this->registerBorder($registeredStyle);
-
-        return $registeredStyle;
-    }
-
-    /**
-     * @param int $styleId
-     *
      * @return null|int Format ID associated to the given style ID
      */
-    public function getFormatIdForStyleId($styleId)
+    public function getFormatIdForStyleId(int $styleId): ?int
     {
         return $this->styleIdToFormatsMappingTable[$styleId] ?? null;
     }
 
     /**
-     * @param int $styleId
-     *
      * @return null|int Fill ID associated to the given style ID
      */
-    public function getFillIdForStyleId($styleId)
+    public function getFillIdForStyleId(int $styleId): ?int
     {
-        return (isset($this->styleIdToFillMappingTable[$styleId])) ?
-            $this->styleIdToFillMappingTable[$styleId] :
-            null;
+        return $this->styleIdToFillMappingTable[$styleId] ?? null;
     }
 
     /**
-     * @param int $styleId
-     *
      * @return null|int Fill ID associated to the given style ID
      */
-    public function getBorderIdForStyleId($styleId)
+    public function getBorderIdForStyleId(int $styleId): ?int
     {
-        return (isset($this->styleIdToBorderMappingTable[$styleId])) ?
-            $this->styleIdToBorderMappingTable[$styleId] :
-            null;
+        return $this->styleIdToBorderMappingTable[$styleId] ?? null;
     }
 
     /**
-     * @return array
+     * @return array<string, int>
      */
-    public function getRegisteredFills()
+    public function getRegisteredFills(): array
     {
         return $this->registeredFills;
     }
 
     /**
-     * @return array
+     * @return array<string, int>
      */
-    public function getRegisteredBorders()
+    public function getRegisteredBorders(): array
     {
         return $this->registeredBorders;
     }
 
     /**
-     * @return array
+     * @return array<string, int>
      */
-    public function getRegisteredFormats()
+    public function getRegisteredFormats(): array
     {
         return $this->registeredFormats;
     }
 
     /**
-     * Register a format definition.
+     * XLSX specific operations on the registered styles.
      */
-    protected function registerFormat(Style $style)
+    protected function customRegisterStyle(int $styleId, Style $style): void
     {
-        $styleId = $style->getId();
+        $this->registerFill($styleId, $style);
+        $this->registerFormat($styleId, $style);
+        $this->registerBorder($styleId, $style);
+    }
 
-        $format = $style->getFormat();
-        if ($format) {
-            $isFormatRegistered = isset($this->registeredFormats[$format]);
-
-            // We need to track the already registered format definitions
-            if ($isFormatRegistered) {
-                $registeredStyleId = $this->registeredFormats[$format];
-                $registeredFormatId = $this->styleIdToFormatsMappingTable[$registeredStyleId];
-                $this->styleIdToFormatsMappingTable[$styleId] = $registeredFormatId;
-            } else {
-                $this->registeredFormats[$format] = $styleId;
-
-                $id = self::$builtinNumFormatToIdMapping[$format] ?? $this->formatIndex++;
-                $this->styleIdToFormatsMappingTable[$styleId] = $id;
-            }
-        } else {
+    private function registerFormat(int $styleId, Style $style): void
+    {
+        $format = $style->format;
+        if (null === $format) {
             // The formatId maps a style to a format declaration
             // When there is no format definition - we default to 0 ( General )
             $this->styleIdToFormatsMappingTable[$styleId] = 0;
+
+            return;
+        }
+
+        $isFormatRegistered = isset($this->registeredFormats[$format]);
+
+        // We need to track the already registered format definitions
+        if ($isFormatRegistered) {
+            $registeredStyleId = $this->registeredFormats[$format];
+            $registeredFormatId = $this->styleIdToFormatsMappingTable[$registeredStyleId];
+            $this->styleIdToFormatsMappingTable[$styleId] = $registeredFormatId;
+        } else {
+            $this->registeredFormats[$format] = $styleId;
+
+            $id = self::builtinNumFormatToIdMapping[$format] ?? $this->formatIndex++;
+            $this->styleIdToFormatsMappingTable[$styleId] = $id;
         }
     }
 
-    /**
-     * Register a fill definition.
-     */
-    private function registerFill(Style $style)
+    private function registerFill(int $styleId, Style $style): void
     {
-        $styleId = $style->getId();
-
         // Currently - only solid backgrounds are supported
         // so $backgroundColor is a scalar value (RGB Color)
-        $backgroundColor = $style->getBackgroundColor();
+        $backgroundColor = $style->backgroundColor;
 
-        if ($backgroundColor) {
-            $isBackgroundColorRegistered = isset($this->registeredFills[$backgroundColor]);
-
-            // We need to track the already registered background definitions
-            if ($isBackgroundColorRegistered) {
-                $registeredStyleId = $this->registeredFills[$backgroundColor];
-                $registeredFillId = $this->styleIdToFillMappingTable[$registeredStyleId];
-                $this->styleIdToFillMappingTable[$styleId] = $registeredFillId;
-            } else {
-                $this->registeredFills[$backgroundColor] = $styleId;
-                $this->styleIdToFillMappingTable[$styleId] = $this->fillIndex++;
-            }
-        } else {
+        if (null === $backgroundColor) {
             // The fillId maps a style to a fill declaration
             // When there is no background color definition - we default to 0
             $this->styleIdToFillMappingTable[$styleId] = 0;
+
+            return;
+        }
+
+        $isBackgroundColorRegistered = isset($this->registeredFills[$backgroundColor]);
+
+        // We need to track the already registered background definitions
+        if ($isBackgroundColorRegistered) {
+            $registeredStyleId = $this->registeredFills[$backgroundColor];
+            $registeredFillId = $this->styleIdToFillMappingTable[$registeredStyleId];
+            $this->styleIdToFillMappingTable[$styleId] = $registeredFillId;
+        } else {
+            $this->registeredFills[$backgroundColor] = $styleId;
+            $this->styleIdToFillMappingTable[$styleId] = $this->fillIndex++;
         }
     }
 
-    /**
-     * Register a border definition.
-     */
-    private function registerBorder(Style $style)
+    private function registerBorder(int $styleId, Style $style): void
     {
-        $styleId = $style->getId();
-
-        if ($style->shouldApplyBorder()) {
-            $border = $style->getBorder();
-            $serializedBorder = serialize($border);
-
-            $isBorderAlreadyRegistered = isset($this->registeredBorders[$serializedBorder]);
-
-            if ($isBorderAlreadyRegistered) {
-                $registeredStyleId = $this->registeredBorders[$serializedBorder];
-                $registeredBorderId = $this->styleIdToBorderMappingTable[$registeredStyleId];
-                $this->styleIdToBorderMappingTable[$styleId] = $registeredBorderId;
-            } else {
-                $this->registeredBorders[$serializedBorder] = $styleId;
-                $this->styleIdToBorderMappingTable[$styleId] = \count($this->registeredBorders);
-            }
-        } else {
+        if (null === ($border = $style->border)) {
             // If no border should be applied - the mapping is the default border: 0
             $this->styleIdToBorderMappingTable[$styleId] = 0;
+
+            return;
+        }
+
+        $serializedBorder = serialize($border);
+        $isBorderAlreadyRegistered = isset($this->registeredBorders[$serializedBorder]);
+
+        if ($isBorderAlreadyRegistered) {
+            $registeredStyleId = $this->registeredBorders[$serializedBorder];
+            $registeredBorderId = $this->styleIdToBorderMappingTable[$registeredStyleId];
+            $this->styleIdToBorderMappingTable[$styleId] = $registeredBorderId;
+        } else {
+            $this->registeredBorders[$serializedBorder] = $styleId;
+            $this->styleIdToBorderMappingTable[$styleId] = \count($this->registeredBorders);
         }
     }
 }

@@ -1,33 +1,45 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\XLSX\Manager\Style;
 
-use OpenSpout\Common\Entity\Style\BorderPart;
+use OpenSpout\Common\Entity\Style\BorderName;
 use OpenSpout\Common\Entity\Style\Color;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Common\Helper\Escaper\XLSX as XLSXEscaper;
+use OpenSpout\Writer\Common\Manager\Style\AbstractStyleManager as CommonStyleManager;
 use OpenSpout\Writer\XLSX\Helper\BorderHelper;
 
 /**
- * Manages styles to be applied to a cell.
+ * @internal
+ *
+ * @property StyleRegistry $styleRegistry
  */
-class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
+final readonly class StyleManager extends CommonStyleManager
 {
-    /** @var StyleRegistry */
-    protected $styleRegistry;
+    private XLSXEscaper $stringsEscaper;
+
+    public function __construct(StyleRegistry $styleRegistry, XLSXEscaper $stringsEscaper)
+    {
+        parent::__construct($styleRegistry);
+        $this->stringsEscaper = $stringsEscaper;
+    }
 
     /**
      * For empty cells, we can specify a style or not. If no style are specified,
      * then the software default will be applied. But sometimes, it may be useful
      * to override this default style, for instance if the cell should have a
-     * background color different than the default one or some borders
+     * background color different from the default one or some borders
      * (fonts property don't really matter here).
-     *
-     * @param int $styleId
      *
      * @return bool Whether the cell should define a custom style
      */
-    public function shouldApplyStyleOnEmptyCell($styleId)
+    public function shouldApplyStyleOnEmptyCell(?int $styleId): bool
     {
+        if (null === $styleId) {
+            return false;
+        }
         $associatedFillId = $this->styleRegistry->getFillIdForStyleId($styleId);
         $hasStyleCustomFill = (null !== $associatedFillId && 0 !== $associatedFillId);
 
@@ -42,10 +54,8 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "styles.xml" file, given a list of styles.
-     *
-     * @return string
      */
-    public function getStylesXMLFileContent()
+    public function getStylesXMLFileContent(): string
     {
         $content = <<<'EOD'
             <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -69,25 +79,21 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<numFmts>" section.
-     *
-     * @return string
      */
-    protected function getFormatsSectionContent()
+    private function getFormatsSectionContent(): string
     {
         $tags = [];
         $registeredFormats = $this->styleRegistry->getRegisteredFormats();
         foreach ($registeredFormats as $styleId) {
             $numFmtId = $this->styleRegistry->getFormatIdForStyleId($styleId);
 
-            //Built-in formats do not need to be declared, skip them
+            // Built-in formats do not need to be declared, skip them
             if ($numFmtId < 164) {
                 continue;
             }
 
-            /** @var Style $style */
             $style = $this->styleRegistry->getStyleFromStyleId($styleId);
-            $format = $style->getFormat();
-            $tags[] = '<numFmt numFmtId="'.$numFmtId.'" formatCode="'.$format.'"/>';
+            $tags[] = '<numFmt numFmtId="'.$numFmtId.'" formatCode="'.$this->stringsEscaper->escape($style->format).'"/>';
         }
         $content = '<numFmts count="'.\count($tags).'">';
         $content .= implode('', $tags);
@@ -98,33 +104,30 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<fonts>" section.
-     *
-     * @return string
      */
-    protected function getFontsSectionContent()
+    private function getFontsSectionContent(): string
     {
         $registeredStyles = $this->styleRegistry->getRegisteredStyles();
 
         $content = '<fonts count="'.\count($registeredStyles).'">';
 
-        /** @var Style $style */
         foreach ($registeredStyles as $style) {
             $content .= '<font>';
 
-            $content .= '<sz val="'.$style->getFontSize().'"/>';
-            $content .= '<color rgb="'.Color::toARGB($style->getFontColor()).'"/>';
-            $content .= '<name val="'.$style->getFontName().'"/>';
+            $content .= '<sz val="'.$style->fontSize.'"/>';
+            $content .= '<color rgb="'.Color::toARGB($style->fontColor).'"/>';
+            $content .= '<name val="'.$style->fontName.'"/>';
 
-            if ($style->isFontBold()) {
+            if ($style->fontBold) {
                 $content .= '<b/>';
             }
-            if ($style->isFontItalic()) {
+            if ($style->fontItalic) {
                 $content .= '<i/>';
             }
-            if ($style->isFontUnderline()) {
+            if ($style->fontUnderline) {
                 $content .= '<u/>';
             }
-            if ($style->isFontStrikethrough()) {
+            if ($style->fontStrikethrough) {
                 $content .= '<strike/>';
             }
 
@@ -138,16 +141,14 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<fills>" section.
-     *
-     * @return string
      */
-    protected function getFillsSectionContent()
+    private function getFillsSectionContent(): string
     {
         $registeredFills = $this->styleRegistry->getRegisteredFills();
 
         // Excel reserves two default fills
         $fillsCount = \count($registeredFills) + 2;
-        $content = sprintf('<fills count="%d">', $fillsCount);
+        $content = \sprintf('<fills count="%d">', $fillsCount);
 
         $content .= '<fill><patternFill patternType="none"/></fill>';
         $content .= '<fill><patternFill patternType="gray125"/></fill>';
@@ -157,10 +158,9 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
             /** @var Style $style */
             $style = $this->styleRegistry->getStyleFromStyleId($styleId);
 
-            $backgroundColor = $style->getBackgroundColor();
-            $content .= sprintf(
+            $content .= \sprintf(
                 '<fill><patternFill patternType="solid"><fgColor rgb="%s"/></patternFill></fill>',
-                $backgroundColor
+                $style->backgroundColor
             );
         }
 
@@ -171,10 +171,8 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<borders>" section.
-     *
-     * @return string
      */
-    protected function getBordersSectionContent()
+    private function getBordersSectionContent(): string
     {
         $registeredBorders = $this->styleRegistry->getRegisteredBorders();
 
@@ -187,20 +185,14 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
         $content .= '<border><left/><right/><top/><bottom/></border>';
 
         foreach ($registeredBorders as $styleId) {
-            /** @var Style $style */
             $style = $this->styleRegistry->getStyleFromStyleId($styleId);
-            $border = $style->getBorder();
+            $border = $style->border;
+            \assert(null !== $border);
             $content .= '<border>';
 
-            /** @see https://github.com/box/spout/issues/271 */
-            $sortOrder = ['left', 'right', 'top', 'bottom'];
-
-            foreach ($sortOrder as $partName) {
-                if ($border->hasPart($partName)) {
-                    /** @var BorderPart $part */
-                    $part = $border->getPart($partName);
-                    $content .= BorderHelper::serializeBorderPart($part);
-                }
+            // @see https://github.com/box/spout/issues/271
+            foreach (BorderName::cases() as $partName) {
+                $content .= BorderHelper::serializeBorderPart($border->getPart($partName));
             }
 
             $content .= '</border>';
@@ -213,10 +205,8 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<cellStyleXfs>" section.
-     *
-     * @return string
      */
-    protected function getCellStyleXfsSectionContent()
+    private function getCellStyleXfsSectionContent(): string
     {
         return <<<'EOD'
             <cellStyleXfs count="1">
@@ -227,40 +217,49 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<cellXfs>" section.
-     *
-     * @return string
      */
-    protected function getCellXfsSectionContent()
+    private function getCellXfsSectionContent(): string
     {
         $registeredStyles = $this->styleRegistry->getRegisteredStyles();
 
         $content = '<cellXfs count="'.\count($registeredStyles).'">';
 
-        foreach ($registeredStyles as $style) {
-            $styleId = $style->getId();
+        foreach ($registeredStyles as $styleId => $style) {
             $fillId = $this->getFillIdForStyleId($styleId);
             $borderId = $this->getBorderIdForStyleId($styleId);
             $numFmtId = $this->getFormatIdForStyleId($styleId);
 
             $content .= '<xf numFmtId="'.$numFmtId.'" fontId="'.$styleId.'" fillId="'.$fillId.'" borderId="'.$borderId.'" xfId="0"';
 
-            if ($style->shouldApplyFont()) {
+            if ($style->shouldApplyFont) {
                 $content .= ' applyFont="1"';
             }
 
-            $content .= sprintf(' applyBorder="%d"', $style->shouldApplyBorder() ? 1 : 0);
+            $content .= \sprintf(' applyBorder="%d"', null !== $style->border);
 
-            if ($style->shouldApplyCellAlignment() || $style->shouldWrapText() || $style->shouldShrinkToFit()) {
+            if (
+                null !== $style->cellAlignment
+                || null !== $style->cellVerticalAlignment
+                || null !== $style->shouldWrapText
+                || null !== $style->shouldShrinkToFit
+                || 0 !== $style->textRotation
+            ) {
                 $content .= ' applyAlignment="1">';
                 $content .= '<alignment';
-                if ($style->shouldApplyCellAlignment()) {
-                    $content .= sprintf(' horizontal="%s"', $style->getCellAlignment());
+                if (null !== $style->cellAlignment) {
+                    $content .= \sprintf(' horizontal="%s"', $style->cellAlignment->value);
                 }
-                if ($style->shouldWrapText()) {
-                    $content .= ' wrapText="1"';
+                if (null !== $style->cellVerticalAlignment) {
+                    $content .= \sprintf(' vertical="%s"', $style->cellVerticalAlignment->value);
                 }
-                if ($style->shouldShrinkToFit()) {
+                if (null !== $style->shouldWrapText) {
+                    $content .= ' wrapText="'.($style->shouldWrapText ? '1' : '0').'"';
+                }
+                if (true === $style->shouldShrinkToFit) {
                     $content .= ' shrinkToFit="true"';
+                }
+                if (0 !== $style->textRotation) {
+                    $content .= \sprintf(' textRotation="%s"', $style->textRotation);
                 }
 
                 $content .= '/>';
@@ -277,10 +276,8 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
 
     /**
      * Returns the content of the "<cellStyles>" section.
-     *
-     * @return string
      */
-    protected function getCellStylesSectionContent()
+    private function getCellStylesSectionContent(): string
     {
         return <<<'EOD'
             <cellStyles count="1">
@@ -292,51 +289,39 @@ class StyleManager extends \OpenSpout\Writer\Common\Manager\Style\StyleManager
     /**
      * Returns the fill ID associated to the given style ID.
      * For the default style, we don't a fill.
-     *
-     * @param int $styleId
-     *
-     * @return int
      */
-    private function getFillIdForStyleId($styleId)
+    private function getFillIdForStyleId(int $styleId): int
     {
         // For the default style (ID = 0), we don't want to override the fill.
-        // Otherwise all cells of the spreadsheet will have a background color.
+        // Otherwise, all cells of the spreadsheet will have a background color.
         $isDefaultStyle = (0 === $styleId);
 
-        return $isDefaultStyle ? 0 : ($this->styleRegistry->getFillIdForStyleId($styleId) ?: 0);
+        return $isDefaultStyle ? 0 : ($this->styleRegistry->getFillIdForStyleId($styleId) ?? 0);
     }
 
     /**
      * Returns the fill ID associated to the given style ID.
      * For the default style, we don't a border.
-     *
-     * @param int $styleId
-     *
-     * @return int
      */
-    private function getBorderIdForStyleId($styleId)
+    private function getBorderIdForStyleId(int $styleId): int
     {
         // For the default style (ID = 0), we don't want to override the border.
-        // Otherwise all cells of the spreadsheet will have a border.
+        // Otherwise, all cells of the spreadsheet will have a border.
         $isDefaultStyle = (0 === $styleId);
 
-        return $isDefaultStyle ? 0 : ($this->styleRegistry->getBorderIdForStyleId($styleId) ?: 0);
+        return $isDefaultStyle ? 0 : ($this->styleRegistry->getBorderIdForStyleId($styleId) ?? 0);
     }
 
     /**
      * Returns the format ID associated to the given style ID.
      * For the default style use general format.
-     *
-     * @param int $styleId
-     *
-     * @return int
      */
-    private function getFormatIdForStyleId($styleId)
+    private function getFormatIdForStyleId(int $styleId): int
     {
         // For the default style (ID = 0), we don't want to override the format.
-        // Otherwise all cells of the spreadsheet will have a format.
+        // Otherwise, all cells of the spreadsheet will have a format.
         $isDefaultStyle = (0 === $styleId);
 
-        return $isDefaultStyle ? 0 : ($this->styleRegistry->getFormatIdForStyleId($styleId) ?: 0);
+        return $isDefaultStyle ? 0 : ($this->styleRegistry->getFormatIdForStyleId($styleId) ?? 0);
     }
 }
