@@ -39,7 +39,6 @@ use App\Models\RefJabatan;
 use App\Models\Bantuan;
 use App\Enums\Statistik\StatistikEnum;
 use GuzzleHttp\Client;
-use GuzzleHttp\Exception\ClientException;
 use voku\helper\AntiXSS;
 
 defined('BASEPATH') || exit('No direct script access allowed');
@@ -257,15 +256,15 @@ function httpPost($url, $params)
                 'Authorization'    => 'Bearer ' . config_item('token_pantau'),
             ],
             'form_params'     => $params,
-            'timeout'         => 5,
-            'connect_timeout' => 4,
+            'timeout'         => 3,
+            'connect_timeout' => 2,
         ]);
-    } catch (ClientException $cx) {
-        log_message('error', $cx);
-
-        return;
     } catch (Exception $e) {
-        log_message('error', $e);
+        // Pantau tidak terjangkau bukan error aplikasi: catat singkat sebagai
+        // notice, tanpa URL ber-token dan tanpa stack exception, agar log
+        // tidak penuh dan token tidak ikut tercatat.
+        $pesan = preg_replace('/token=[^\s&]+/', 'token=***', $e->getMessage());
+        log_message('notice', 'Gagal mengirim data ke server pantau: ' . strtok($url, '?') . ' (' . $pesan . ')');
 
         return;
     }
@@ -556,10 +555,12 @@ function get_external_ip()
             'timeout' => 2, //2 seconds
         ],
     ]);
-    $externalContent = file_get_contents('http://checkip.dyndns.com/', false, $options);
-    preg_match('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', $externalContent, $m);
+    $externalContent = @file_get_contents('http://checkip.dyndns.com/', false, $options);
+    if ($externalContent && preg_match('/\b(?:\d{1,3}\.){3}\d{1,3}\b/', $externalContent, $m)) {
+        return $m[0];
+    }
 
-    return $m[0];
+    return '';
 }
 
 // Salin folder rekursif

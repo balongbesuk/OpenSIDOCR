@@ -65,6 +65,12 @@ class Track_model extends CI_Model
             return;
         }
 
+        // Server pantau tidak terjangkau pada percobaan terakhir: jangan coba
+        // lagi di setiap halaman (timeout + log error berulang), tunggu jeda.
+        if ($this->cache->get('tracksid_admin_web_gagal')) {
+            return;
+        }
+
         $this->session->set_userdata('balik_ke', $dari);
         $this->kirim_data();
     }
@@ -139,6 +145,10 @@ class Track_model extends CI_Model
         if (! empty($trackSID_output)) {
             $this->cache->save('tracksid_admin_web', date('Y m d'), DAY);
             $this->cek_notifikasi_TrackSID($trackSID_output);
+        } else {
+            // Gagal (mis. pantau timeout): jeda 6 jam sebelum mencoba lagi,
+            // agar tidak timeout dan menulis log error di setiap halaman.
+            $this->cache->save('tracksid_admin_web_gagal', date('Y-m-d H:i:s'), 6 * HOUR);
         }
     }
 
@@ -146,6 +156,9 @@ class Track_model extends CI_Model
     {
         if (! empty($trackSID_output)) {
             $array_output = json_decode($trackSID_output, true);
+            if (! is_array($array_output)) {
+                return;
+            }
             $this->load->model('notif_model');
 
             foreach ($array_output as $notif) {

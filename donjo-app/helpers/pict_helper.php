@@ -869,7 +869,9 @@ function ResizeGambar($filename, $path, $dimensi)
         return $ok;
     }
 
-    $imgdata     = exif_read_data($target_path, 'IFD0');
+    // Orientasi dibaca dari berkas sumber (target belum tentu ada/sudah tertimpa resize);
+    // berkas non-JPEG tidak punya EXIF, jadi kegagalan baca bukan error.
+    $imgdata     = function_exists('exif_read_data') ? @exif_read_data($source_path, 'IFD0') : false;
 
 
 
@@ -915,44 +917,23 @@ function ResizeGambar($filename, $path, $dimensi)
 
 
 
-    //putar gambar
+    // Putar gambar hanya bila orientasi EXIF memang perlu dikoreksi.
+    // Sebelumnya rotate() selalu dipanggil; untuk gambar tanpa orientasi
+    // 3/6/8 sudutnya kosong sehingga CodeIgniter mencatat error
+    // "Sudut rotasi diperlukan untuk memutar gambar" di log.
+    $sudut = [3 => '180', 6 => '270', 8 => '90'][$imgdata['Orientation'] ?? null] ?? null;
 
-    $config['image_library'] = 'gd2';
+    if ($sudut !== null) {
+        $config = [
+            'image_library'  => 'gd2',
+            'source_image'   => $path,
+            'rotation_angle' => $sudut,
+        ];
 
-    $config['source_image']  = $path;
-
-
-
-    switch ($imgdata['Orientation']) {
-
-        case 3:
-
-            $config['rotation_angle'] = '180';
-
-            break;
-
-
-
-        case 6:
-
-            $config['rotation_angle'] = '270';
-
-            break;
-
-
-
-        case 8:
-
-            $config['rotation_angle'] = '90';
-
-            break;
-
+        $ci->image_lib->initialize($config);
+        $ci->image_lib->rotate();
+        $ci->image_lib->clear();
     }
-
-    $ci->image_lib->initialize($config);
-
-    $ci->image_lib->rotate();
-
 }
 
 

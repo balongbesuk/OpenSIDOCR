@@ -2,6 +2,11 @@
 
 ## 2026-12-28
 
+### Error log pantau timeout dan rotasi gambar
+- Fix: pengiriman data ke server pantau (`pantau.opensid.my.id`) yang gagal/timeout kini diberi jeda 6 jam sebelum dicoba lagi. Sebelumnya penanda cache hanya disimpan bila berhasil, sehingga setiap halaman admin/web mencoba lagi, menunggu timeout, dan menulis log ERROR berulang (118 entri dalam sehari di hosting desa).
+- Fix: kegagalan pantau dicatat singkat sebagai `notice` tanpa stack exception dan token disamarkan (sebelumnya pesan exception Guzzle ikut mencatat URL ber-token); timeout dipersingkat dari 5/4 detik menjadi 3/2 detik. `get_external_ip()` juga tidak lagi warning bila layanan cek IP tidak terjangkau.
+- Fix: `ResizeGambar()` hanya memutar gambar bila orientasi EXIF memang 3/6/8 dan orientasi dibaca dari berkas sumber. Sebelumnya `rotate()` selalu dipanggil dengan sudut kosong untuk gambar normal, sehingga log mencatat error "Sudut rotasi diperlukan untuk memutar gambar".
+
 ### Fungsi update GitHub diperkuat
 - Fix: updater kini memeriksa syarat PHP paket baru (dari `composer.json` paket) terhadap PHP server **sebelum menimpa berkas apa pun**; bila tidak cocok update dibatalkan dengan pesan jelas, sehingga kejadian error 500 karena naik syarat PHP tidak terulang. Halaman cek update juga menampilkan syarat PHP paket terbaru.
 - Fix: backup sebelum update kini menyertakan `vendor/` dan dump database (`.sql`); update dibatalkan bila salah satu backup gagal. Nama berkas backup memakai acak 32 hex dan folder backup diberi `index.html` selain `.htaccess` (pengguna nginx wajib aturan deny, lihat README).
