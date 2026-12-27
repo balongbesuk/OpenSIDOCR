@@ -1,72 +1,94 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Writer\XLSX;
 
-use OpenSpout\Writer\Common\Entity\Options;
-use OpenSpout\Writer\WriterMultiSheetsAbstract;
+use OpenSpout\Common\Helper\Escaper\XLSX;
+use OpenSpout\Common\Helper\StringHelper;
+use OpenSpout\Writer\AbstractWriterMultiSheets;
+use OpenSpout\Writer\Common\Entity\Workbook;
+use OpenSpout\Writer\Common\Helper\ZipHelper;
+use OpenSpout\Writer\Common\Manager\SheetManager;
+use OpenSpout\Writer\XLSX\Helper\FileSystemHelper;
+use OpenSpout\Writer\XLSX\Manager\CommentsManager;
+use OpenSpout\Writer\XLSX\Manager\HyperlinkManager;
+use OpenSpout\Writer\XLSX\Manager\ImageManager;
+use OpenSpout\Writer\XLSX\Manager\SharedStringsManager;
+use OpenSpout\Writer\XLSX\Manager\Style\StyleManager;
+use OpenSpout\Writer\XLSX\Manager\Style\StyleRegistry;
+use OpenSpout\Writer\XLSX\Manager\WorkbookManager;
+use OpenSpout\Writer\XLSX\Manager\WorksheetManager;
+use RuntimeException;
 
-/**
- * This class provides base support to write data to XLSX files.
- */
-class Writer extends WriterMultiSheetsAbstract
+final class Writer extends AbstractWriterMultiSheets
 {
     /** @var string Content-Type value for the header */
-    protected static $headerContentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    protected static string $headerContentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-    /**
-     * Sets a custom temporary folder for creating intermediate files/folders.
-     * This must be set before opening the writer.
-     *
-     * @param string $tempFolder Temporary folder where the files to create the XLSX will be stored
-     *
-     * @throws \OpenSpout\Writer\Exception\WriterAlreadyOpenedException If the writer was already opened
-     *
-     * @return Writer
-     */
-    public function setTempFolder($tempFolder)
+    private readonly Options $options;
+
+    public function __construct(?Options $options = null)
     {
-        $this->throwIfWriterAlreadyOpened('Writer must be configured before opening it.');
-
-        $this->optionsManager->setOption(Options::TEMP_FOLDER, $tempFolder);
-
-        return $this;
+        $this->options = $options ?? new Options();
     }
 
-    /**
-     * Use inline string to be more memory efficient. If set to false, it will use shared strings.
-     * This must be set before opening the writer.
-     *
-     * @param bool $shouldUseInlineStrings Whether inline or shared strings should be used
-     *
-     * @throws \OpenSpout\Writer\Exception\WriterAlreadyOpenedException If the writer was already opened
-     *
-     * @return Writer
-     */
-    public function setShouldUseInlineStrings($shouldUseInlineStrings)
+    public function getOptions(): Options
     {
-        $this->throwIfWriterAlreadyOpened('Writer must be configured before opening it.');
-
-        $this->optionsManager->setOption(Options::SHOULD_USE_INLINE_STRINGS, $shouldUseInlineStrings);
-
-        return $this;
+        return $this->options;
     }
 
-    /**
-     * Merge cells.
-     * Row coordinates are indexed from 1, columns from 0 (A = 0),
-     * so a merge B2:G2 looks like $writer->mergeCells([1,2], [6, 2]);.
-     *
-     * You may use CellHelper::getColumnLettersFromColumnIndex() to convert from "B2" to "[1,2]"
-     *
-     * @param int[] $range1 - top left cell's coordinate [column, row]
-     * @param int[] $range2 - bottom right cell's coordinate [column, row]
-     *
-     * @return $this
-     */
-    public function mergeCells(array $range1, array $range2)
+    public function setCreator(string $creator): void
     {
-        $this->optionsManager->addOption(Options::MERGE_CELLS, [$range1, $range2]);
+        throw new RuntimeException('Method unsopported for XLSX documents: use the Options properties instead.');
+    }
 
-        return $this;
+    protected function createWorkbookManager(): WorkbookManager
+    {
+        $workbook = new Workbook();
+
+        $fileSystemHelper = new FileSystemHelper(
+            $this->options->tempFolder,
+            new ZipHelper($this->options->compressionLevel),
+            new XLSX(),
+            $this->options->properties,
+        );
+        $fileSystemHelper->createBaseFilesAndFolders();
+
+        $xlFolder = $fileSystemHelper->getXlFolder();
+        $sharedStringsManager = new SharedStringsManager($xlFolder, new XLSX());
+
+        $escaper = new XLSX();
+
+        $styleManager = new StyleManager(
+            new StyleRegistry($this->options->FALLBACK_STYLE),
+            $escaper
+        );
+
+        $commentsManager = new CommentsManager($xlFolder, new XLSX());
+        $hyperlinkManager = new HyperlinkManager($fileSystemHelper->getSheetsContentTempFolder(), $escaper);
+        $imageManager = new ImageManager($fileSystemHelper->getSheetsContentTempFolder());
+
+        $worksheetManager = new WorksheetManager(
+            $this->options,
+            $styleManager,
+            $commentsManager,
+            $hyperlinkManager,
+            $imageManager,
+            $sharedStringsManager,
+            $escaper,
+            StringHelper::factory()
+        );
+
+        return new WorkbookManager(
+            $workbook,
+            $this->options,
+            $worksheetManager,
+            $styleManager,
+            $fileSystemHelper,
+            new SheetManager(StringHelper::factory()),
+            $hyperlinkManager,
+            $imageManager,
+        );
     }
 }
