@@ -2,6 +2,10 @@
 
 ## 2026-12-28
 
+### Security masih menampilkan warning lama
+- Security: manifest TinyMCE di `assets/js/tinymce-651/` kini dikembalikan dengan versi aman 8.12.0 (`package.json` dan `composer.json`), bukan dihapus. Menghapus manifest membuat alert Dependabot lama yatim dan tidak tertutup saat GitHub rescan; dengan manifest versi aman di path yang sama, alert lama seharusnya tertutup pada rescan berikutnya. Dokumen lama TinyMCE 6.5.1 di folder itu diganti catatan versi 8.12.0.
+- Sisa advisory nyata dari `composer.lock`: `nesbot/carbon` 2.74.0 dan `tecnickcom/tcpdf` 6.11.4, keduanya tanpa patch di lini mayor yang dipakai aplikasi ini; `tinymce/tinymce`, `openspout/openspout`, `spipu/html2pdf`, dan `firebase/php-jwt` di lockfile sudah versi aman.
+
 ### Editor TinyMCE mati karena license key
 - Fix: semua inisialisasi TinyMCE 8 (form artikel/berita, jabatan, pesan OpenDK, dan editor surat) kini memakai `license_key: 'gpl'` (mode open source GPL), sehingga kolom Isi Artikel tidak lagi mati dengan pesan "The editor is disabled because a TinyMCE license key has not been provided."
 
