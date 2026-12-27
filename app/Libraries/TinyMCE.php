@@ -1028,6 +1028,9 @@ class TinyMCE
         $kades = Pamong::kepalaDesa()->first();
 
         $ttd         = $input['pilih_atas_nama'];
+        $nama_kades    = $kades->pamong_nama;
+        $jabatan_kades = $kades->pamong_jabatan;
+        $alamat_kades  = $kades->penduduk->alamat_wilayah ?? identitas()->alamat_kantor;
         $atas_nama   = $kades->pamong_jabatan . ' ' . $nama_desa;
         $jabatan     = $kades->pamong_jabatan;
         $nama_pamong = $kades->pamong_nama;
@@ -1076,6 +1079,21 @@ class TinyMCE
                 'judul' => 'Nama Pamong',
                 'isian' => getFormatIsian('Nama_pamonG'),
                 'data'  => $nama_pamong,
+            ],
+            [
+                'judul' => 'Nama Kades',
+                'isian' => getFormatIsian('Nama_kadeS'),
+                'data'  => $nama_kades,
+            ],
+            [
+                'judul' => 'Jabatan Kades',
+                'isian' => getFormatIsian('Jabatan_kadeS'),
+                'data'  => $jabatan_kades,
+            ],
+            [
+                'judul' => 'Alamat Kades',
+                'isian' => getFormatIsian('Alamat_kadeS'),
+                'data'  => $alamat_kades,
             ],
             [
                 'judul' => 'Jabatan Pamong',

@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+### Kode isian kades
+- Fix: kode template surat `[nama_kades]`, `[jabatan_kades]`, dan `[alamat_kades]` kini terdeteksi dan terganti dari data kepala desa (nama/jabatan pamong kepala desa, alamat dari data penduduknya atau alamat kantor desa bila tidak terhubung), di editor TinyMCE maupun surat RTF.
+
 ### Keamanan lima besar (review Goldfish)
 - Security: menghapus endpoint lama `api/Surat.php` tanpa login (penggantinya `api/Surat_kecamatan.php` berlogin admin) dan mengosongkan pengecualian CSRF `api.*`.
 - Security: lockout server login Layanan Mandiri (5 gagal/15 menit per identitas+IP di tabel `login_attempts`, termasuk login e-KTP) dan `force_logout` admin; perbandingan PIN memakai `hash_equals`.
