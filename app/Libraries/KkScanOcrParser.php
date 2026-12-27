@@ -1153,13 +1153,13 @@ PYTHON;
             'no_kk'           => '',
             'kepala_keluarga' => '',
             'alamat'          => '',
-            'rt'              => '001',
-            'rw'              => '001',
+            'rt'              => '',
+            'rw'              => '',
             'desa'            => '',
             'kecamatan'       => '',
             'kabupaten'       => '',
             'provinsi'        => '',
-            'tgl_cetak'       => date('Y-m-d'),
+            'tgl_cetak'       => '',
         ];
 
         if (empty($items)) {
@@ -1448,7 +1448,7 @@ PYTHON;
                     $tempatLahir = strtoupper($tmMatch[1]);
                 }
 
-                $pendidikan = 'SLTA/SEDERAJAT';
+                $pendidikan = '';
                 if (preg_match('/STRATA\s*(?:III|3)\b/i', $upperLine) || preg_match('/\bS3\b/i', $upperLine)) {
                     $pendidikan = 'STRATA III';
                 } elseif (preg_match('/STRATA\s*(?:II|2)\b/i', $upperLine) || preg_match('/\bS2\b/i', $upperLine)) {
@@ -1471,7 +1471,7 @@ PYTHON;
                     $pendidikan = 'SLTA/SEDERAJAT';
                 }
 
-                $pekerjaan = 'BELUM/TIDAK BEKERJA';
+                $pekerjaan = '';
                 if (preg_match('/BURUH\s*(?:TANI|PERKEBUNAN)/i', $upperLine)) {
                     $pekerjaan = 'BURUH TANI/PERKEBUNAN';
                 } elseif (preg_match('/BURUH\s*NELAYAN/i', $upperLine)) {
@@ -1524,7 +1524,7 @@ PYTHON;
                     $pekerjaan = 'BELUM/TIDAK BEKERJA';
                 }
 
-                $sex = (strpos($upperLine, 'PEREMPUAN') !== false) ? 'PEREMPUAN' : 'LAKI-LAKI';
+                $sex = (strpos($upperLine, 'PEREMPUAN') !== false) ? 'PEREMPUAN' : ((strpos($upperLine, 'LAKI') !== false) ? 'LAKI-LAKI' : '');
 
                 $table1Rows[] = [
                     'nik'          => $nik,
@@ -1532,7 +1532,7 @@ PYTHON;
                     'sex'          => $sex,
                     'tempatlahir'  => $tempatLahir,
                     'tanggallahir' => $tglLahir,
-                    'agama'        => 'ISLAM',
+                    'agama'        => self::deteksiAgama($upperLine),
                     'pendidikan'   => $pendidikan,
                     'pekerjaan'    => $pekerjaan,
                 ];
@@ -1664,19 +1664,10 @@ PYTHON;
         foreach ($table1Rows as $idx => $t1) {
             $t2 = $table2Rows[$idx] ?? [];
 
-            if (! empty($t2['hubungan'])) {
-                $finalHub   = $t2['hubungan'];
-                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : ($idx === 0 ? 'KAWIN' : 'BELUM KAWIN');
-            } elseif ($idx === 0) {
-                $finalHub   = 'KEPALA KELUARGA';
-                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : 'KAWIN';
-            } elseif ($idx === 1 && $t1['sex'] === 'PEREMPUAN') {
-                $finalHub   = 'ISTRI';
-                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : 'KAWIN';
-            } else {
-                $finalHub   = 'ANAK';
-                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : 'BELUM KAWIN';
-            }
+            // Hubungan/status kawin yang tidak terbaca dikosongkan agar
+            // operator mengisinya di pratinjau, bukan ditebak dari urutan.
+            $finalHub   = $t2['hubungan'] ?? '';
+            $finalKawin = $t2['status_kawin'] ?? '';
 
             $members[] = [
                 'no'                => $idx + 1,
@@ -1688,17 +1679,28 @@ PYTHON;
                 'agama'             => $t1['agama'],
                 'pendidikan'        => $t1['pendidikan'],
                 'pekerjaan'         => $t1['pekerjaan'],
-                'golongan_darah'    => 'TIDAK TAHU',
+                'golongan_darah'    => '',
                 'status_kawin'      => $finalKawin,
                 'tanggalperkawinan' => $t2['tanggalperkawinan'] ?? '',
                 'hubungan'          => $finalHub,
-                'kewarganegaraan'   => 'WNI',
+                'kewarganegaraan'   => '',
                 'nama_ayah'         => $t2['nama_ayah'] ?? '-',
                 'nama_ibu'          => $t2['nama_ibu'] ?? '-',
             ];
         }
 
         return $members;
+    }
+
+    private static function deteksiAgama(string $upperLine): string
+    {
+        foreach (['ISLAM', 'KRISTEN', 'KATHOLIK', 'KATOLIK', 'HINDU', 'BUDHA', 'BUDDHA', 'KHONGHUCU', 'KEPERCAYAAN'] as $agama) {
+            if (strpos($upperLine, $agama) !== false) {
+                return $agama === 'KATHOLIK' ? 'KATOLIK' : ($agama === 'BUDDHA' ? 'BUDHA' : $agama);
+            }
+        }
+
+        return '';
     }
 
     public static function splitConcatenatedName(string $name): string
@@ -1778,7 +1780,7 @@ PYTHON;
             return sprintf('%04d-%02d-%02d', (int) $parts[2], (int) $parts[1], (int) $parts[0]);
         }
 
-        return date('Y-m-d');
+        return '';
     }
 
     public static function cleanOcrDigitString(string $str): string

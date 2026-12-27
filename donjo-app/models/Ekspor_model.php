@@ -473,6 +473,31 @@ class Ekspor_model extends MY_Model
         return $this->proses_restore($filename);
     }
 
+    private function snapshot_sebelum_restore(): bool
+    {
+        try {
+            $dir = FCPATH . 'desa/upload/backup-restore/';
+            if (! is_dir($dir) && ! @mkdir($dir, 0755, true)) {
+                return false;
+            }
+            if (! file_exists($dir . '.htaccess')) {
+                @file_put_contents($dir . '.htaccess', "Require all denied\nDeny from all\n");
+            }
+            $this->load->dbutil();
+            $sql = $this->dbutil->backup(['format' => 'txt', 'add_drop' => true, 'add_insert' => true, 'newline' => "\n"]);
+            if (! $sql || strlen($sql) < 1000) {
+                return false;
+            }
+            $file = $dir . 'sebelum-restore-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.sql';
+
+            return @file_put_contents($file, $sql) !== false;
+        } catch (Throwable $e) {
+            log_message('error', 'Snapshot sebelum restore gagal: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
     public function proses_restore($filename = null)
     {
         if (! $filename) {
@@ -484,6 +509,24 @@ class Ekspor_model extends MY_Model
         if (count($lines) < 20) {
             $_SESSION['success']   = -1;
             $_SESSION['error_msg'] = 'Sepertinya bukan file backup';
+
+            return false;
+        }
+
+        // Validasi isi sebelum menyentuh database yang berjalan.
+        $isi = implode('', $lines);
+        if (! preg_match('/CREATE TABLE/i', $isi) || ! preg_match('/(INSERT INTO|COPY )/i', $isi)
+            || preg_match('/\b(GRANT|CREATE USER|DROP DATABASE|CREATE DATABASE)\b/i', $isi)) {
+            $_SESSION['success']   = -1;
+            $_SESSION['error_msg'] = 'Berkas bukan backup database OpenSID yang valid; restore dibatalkan, data tidak berubah.';
+
+            return false;
+        }
+
+        // Snapshot database saat ini; restore dibatalkan bila snapshot gagal.
+        if (! $this->snapshot_sebelum_restore()) {
+            $_SESSION['success']   = -1;
+            $_SESSION['error_msg'] = 'Gagal membuat snapshot sebelum restore; restore dibatalkan, data tidak berubah.';
 
             return false;
         }

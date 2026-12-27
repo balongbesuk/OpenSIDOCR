@@ -23,11 +23,11 @@ Engine RapidOCR dapat terpasang di server Anda melalui salah satu dari **2 metod
 Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Di Linux Server / VPS (Ubuntu / Debian / cPanel)**:
   ```bash
-  pip3 install --user --upgrade rapidocr opencv-python-headless pymupdf
+  pip3 install --user "rapidocr[onnxruntime]>=2,<4" "onnxruntime>=1.17,<2" "opencv-python-headless>=4,<5" pymupdf
   ```
 - **Di Local Windows Server (XAMPP / Laragon)**:
   ```bash
-  pip install --upgrade rapidocr opencv-python-headless pymupdf
+  pip install "rapidocr[onnxruntime]>=2,<4" "onnxruntime>=1.17,<2" "opencv-python-headless>=4,<5" pymupdf
   ```
   *(Sistem juga mendukung fallback ke binary lokal `bin/rapidocr/win64/rapidocr.exe` jika tersedia)*.
 
@@ -119,3 +119,15 @@ Tema sudah dinamis mengikuti nama desa dan domain di pengaturan OpenSID. Untuk m
 - **OpenSID**: Dikembangkan oleh Komunitas OpenSID ([https://github.com/OpenSID/OpenSID](https://github.com/OpenSID/OpenSID)) di bawah lisensi GNU General Public License v3.0 (GPLv3).
 - **RapidOCR**: Engine OCR berbasis ONNX Runtime oleh RapidAI ([https://github.com/RapidAI/RapidOCR](https://github.com/RapidAI/RapidOCR)).
 - **Custom Modul Impor OCR & Pindah KK**: Dikembangkan oleh Tim Desa Balongbesuk / OpenSID Custom.
+
+
+---
+
+## 🔒 Keamanan, Backup, Restore & Pembaruan
+
+- **Installer OCR hanya Administrator.** Operator biasa tidak dapat memasang/menghapus engine OCR.
+- **Pratinjau impor wajib diperiksa.** Kolom yang tidak terbaca OCR dikosongkan dan harus dilengkapi operator sebelum simpan; hasil parse disimpan di server, bukan dipercaya dari browser.
+- **Arsip KK** disimpan dengan nama acak di `desa/upload/dokumen/` (folder diberi `.htaccess` deny; di nginx tambahkan aturan `location ^~ /desa/upload/dokumen/ { deny all; }`).
+- **Backup sebelum update:** updater menyimpan zip kode lama di `desa/upload/backup-updater/` dan membatalkan update bila backup gagal. Untuk kembali, ekstrak zip tersebut menimpa kode (data di `desa/` tidak ikut ditimpa updater).
+- **Restore database** memvalidasi berkas dan membuat snapshot di `desa/upload/backup-restore/` sebelum menghapus tabel; bila validasi/snapshot gagal, data tidak berubah.
+- **Login Layanan Mandiri** terkunci 15 menit setelah 5 kali PIN salah.

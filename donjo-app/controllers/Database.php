@@ -289,7 +289,8 @@ class Database extends Admin_Controller
         }
 
         try {
-            $token           = hash('sha256', $raw_token = mt_rand(100000, 999999));
+            $token           = hash('sha256', $raw_token = random_int(100000, 999999));
+            $this->session->otp_gagal = 0;
             $user->token     = $token;
             $user->token_exp = date('Y-m-d H:i:s', strtotime(date('Y-m-d H:i:s') . ' +5 minutes'));
             $user->save();
@@ -314,8 +315,12 @@ class Database extends Admin_Controller
     public function verifikasi_otp()
     {
         if ($this->input->post()) {
+            if ((int) $this->session->otp_gagal >= 5) {
+                return json(['status' => false, 'message' => 'Terlalu banyak percobaan. Minta kode OTP baru.']);
+            }
             $otp = $this->input->post('otp');
             if ($this->cek_otp($otp)) {
+                $this->session->otp_gagal = 0;
                 $this->session->kode_otp = $otp;
 
                 return json([
@@ -323,6 +328,8 @@ class Database extends Admin_Controller
                     'message' => 'Verifikasi berhasil',
                 ]);
             }
+
+            $this->session->otp_gagal = (int) $this->session->otp_gagal + 1;
 
             return json([
                 'status'  => false,

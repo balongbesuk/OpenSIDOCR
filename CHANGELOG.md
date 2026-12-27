@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-27
+
+### Keamanan lima besar (review Goldfish)
+- Security: menghapus endpoint lama `api/Surat.php` tanpa login (penggantinya `api/Surat_kecamatan.php` berlogin admin) dan mengosongkan pengecualian CSRF `api.*`.
+- Security: lockout server login Layanan Mandiri (5 gagal/15 menit per identitas+IP di tabel `login_attempts`, termasuk login e-KTP) dan `force_logout` admin; perbandingan PIN memakai `hash_equals`.
+- Fix: pratinjau impor KK kini bisa dikoreksi operator (semua kolom anggota + header), field OCR yang tidak terbaca dikosongkan (agama/pendidikan/pekerjaan/jenis kelamin/hubungan/status kawin/RT/RW/tanggal cetak tidak lagi ditebak), output pratinjau di-escape, hasil parse disimpan di sesi server dan simpan divalidasi (NIK/No. KK 16 digit, kolom wajib, tanggal valid) — JSON dari browser tidak lagi dipercaya.
+- Security: nama arsip KK acak tanpa nomor KK, folder dokumen diberi `.htaccess` deny, unggahan dibatasi 10 MB + cek MIME, tombol Batal menghapus salinan, installer/uninstaller/cek update OCR hanya Administrator dengan versi paket terpin dan tanpa `--break-system-packages`.
+- Fix: updater membuat backup kode sebelum update (batal bila gagal), memverifikasi zip (path traversal/berkas inti), melaporkan berkas gagal salin dan hasil migrasi apa adanya; restore memvalidasi berkas dan membuat snapshot database sebelum menghapus tabel, OTP restore memakai `random_int` dan maksimal 5 percobaan.
+
 ## 2026-12-24
 
 ### Pratinjau Impor Kartu Keluarga PDF (`/keluarga`)

@@ -211,6 +211,7 @@ class GitHubUpdater
 
         $log = [];
         $log[] = 'Memulai proses pembaruan aplikasi...';
+        $backup = self::backupSebelumUpdate($log);
 
         // 1. Coba update via Git CLI jika tersedia
         $gitDir = FCPATH . '.git';
@@ -287,7 +288,28 @@ class GitHubUpdater
             @mkdir($extractPath, 0755, true);
         }
 
-        $zip->extractTo($extractPath);
+        $adaInti = false;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $nama = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+            if (strpos($nama, '../') !== false || strpos($nama, '/') === 0) {
+                $zip->close();
+                self::removeDir($tempDir);
+                throw new Exception('Paket pembaruan berisi path tidak aman; dibatalkan.');
+            }
+            if (preg_match('#(^|/)index\.php$#', $nama)) {
+                $adaInti = true;
+            }
+        }
+        if (! $adaInti) {
+            $zip->close();
+            self::removeDir($tempDir);
+            throw new Exception('Paket pembaruan tidak berisi berkas inti aplikasi; dibatalkan.');
+        }
+        if (! $zip->extractTo($extractPath)) {
+            $zip->close();
+            self::removeDir($tempDir);
+            throw new Exception('Gagal mengekstrak paket pembaruan.');
+        }
         $zip->close();
         @unlink($zipFile);
 
@@ -296,8 +318,13 @@ class GitHubUpdater
         $sourceDir = ! empty($subDirs) ? $subDirs[0] . '/' : $extractPath;
 
         $log[] = 'Menyalin berkas sistem ke direktori aplikasi...';
-        $copiedCount = self::copyDirectoryRecursive($sourceDir, FCPATH);
+        $gagal       = [];
+        $copiedCount = self::copyDirectoryRecursive($sourceDir, FCPATH, $gagal);
         $log[] = "Berhasil memperbarui {$copiedCount} berkas sistem.";
+        if ($gagal) {
+            $log[] = 'Berkas gagal disalin (' . count($gagal) . '): ' . implode(', ', array_slice($gagal, 0, 10));
+            throw new Exception('Sebagian berkas gagal disalin; periksa log dan backup sebelum update.');
+        }
 
         // Hapus folder sementara
         self::removeDir($tempDir);
@@ -321,6 +348,46 @@ class GitHubUpdater
     }
 
     /**
+     * Cadangkan kode aplikasi saat ini; update dibatalkan bila gagal.
+     */
+    protected static function backupSebelumUpdate(array &$log): string
+    {
+        $dir = FCPATH . 'desa/upload/backup-updater/';
+        if (! is_dir($dir) && ! @mkdir($dir, 0755, true)) {
+            throw new Exception('Gagal membuat folder backup updater.');
+        }
+        if (! file_exists($dir . '.htaccess')) {
+            @file_put_contents($dir . '.htaccess', "Require all denied\nDeny from all\n");
+        }
+        $file = $dir . 'sebelum-update-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.zip';
+        $zip  = new ZipArchive();
+        if ($zip->open($file, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+            throw new Exception('Gagal membuat berkas backup sebelum update.');
+        }
+        $lewati = ['vendor/', 'desa/upload/', 'desa/cache/', '.git/'];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(FCPATH, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $berkas) {
+            if (! $berkas->isFile()) {
+                continue;
+            }
+            $rel = str_replace('\\', '/', substr($berkas->getPathname(), strlen(FCPATH)));
+            foreach ($lewati as $prefix) {
+                if (strpos($rel, $prefix) === 0) {
+                    continue 2;
+                }
+            }
+            $zip->addFile($berkas->getPathname(), $rel);
+        }
+        if (! $zip->close() || ! is_file($file) || filesize($file) < 1000) {
+            @unlink($file);
+            throw new Exception('Backup sebelum update gagal; pembaruan dibatalkan.');
+        }
+        $log[] = 'Backup sebelum update: ' . basename($file);
+
+        return $file;
+    }
+
+    /**
      * Jalankan tugas pasca-update: migrasi database & bersihkan cache
      */
     protected static function postUpdateTasks(array &$log): void
@@ -330,8 +397,12 @@ class GitHubUpdater
             $CI = &get_instance();
             $CI->load->model('database_model');
             if (method_exists($CI->database_model, 'upgrade')) {
-                $CI->database_model->upgrade();
-                $log[] = 'Pembaruan skema database selesai.';
+                $hasil = $CI->database_model->upgrade();
+                $log[] = $hasil === false
+                    ? 'Pembaruan skema database GAGAL; periksa log migrasi.'
+                    : 'Pembaruan skema database selesai.';
+            } else {
+                $log[] = 'Metode migrasi database tidak ditemukan; skema tidak diperbarui.';
             }
         } catch (Throwable $e) {
             $log[] = 'Migrasi database: ' . $e->getMessage();
@@ -345,7 +416,7 @@ class GitHubUpdater
     /**
      * Salin berkas secara rekursif dengan proteksi folder penting
      */
-    protected static function copyDirectoryRecursive(string $source, string $dest): int
+    protected static function copyDirectoryRecursive(string $source, string $dest, array &$gagal = []): int
     {
         $count = 0;
         $dir = opendir($source);
@@ -390,10 +461,12 @@ class GitHubUpdater
                 if (! is_dir($destFile)) {
                     @mkdir($destFile, 0755, true);
                 }
-                $count += self::copyDirectoryRecursive($srcFile . '/', $destFile . '/');
+                $count += self::copyDirectoryRecursive($srcFile . '/', $destFile . '/', $gagal);
             } else {
                 if (@copy($srcFile, $destFile)) {
                     $count++;
+                } else {
+                    $gagal[] = $relPath;
                 }
             }
         }

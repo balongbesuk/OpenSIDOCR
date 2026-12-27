@@ -3,13 +3,13 @@
 		<div class="alert alert-danger alert-dismissible">
 			<button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
 			<h4><i class="icon fa fa-ban"></i> File KK PDF Sudah Pernah Diunggah!</h4>
-			<?= $warning_kk_duplikat ?>
+			<?= html_escape(strip_tags($warning_kk_duplikat)) ?>
 		</div>
 	<?php elseif (!empty($warning_kk_sama)): ?>
 		<div class="alert alert-warning alert-dismissible">
 			<button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
 			<h4><i class="icon fa fa-warning"></i> Indikasi KK Sudah Ada di Database</h4>
-			<?= $warning_kk_sama ?>
+			<?= html_escape(strip_tags($warning_kk_sama)) ?>
 		</div>
 	<?php endif; ?>
 
@@ -17,7 +17,7 @@
 		<div class="alert alert-warning alert-dismissible">
 			<button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
 			<h4><i class="icon fa fa-warning"></i> Peringatan Tanggal Cetak KK PDF!</h4>
-			<?= $warning_kk_lama ?>
+			<?= html_escape(strip_tags($warning_kk_lama)) ?>
 		</div>
 	<?php endif; ?>
 
@@ -25,7 +25,7 @@
 		<?php if ($this->config->config['csrf_protection']): ?>
 			<input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>" />
 		<?php endif; ?>
-		<input type="hidden" name="parsed_data" value="<?= html_escape(json_encode($parsed)) ?>">
+		<input type="hidden" name="impor_token" value="<?= html_escape($impor_token ?? '') ?>">
 
 		<div class="box box-solid box-info">
 			<div class="box-header with-border">
@@ -39,27 +39,27 @@
 							<strong>
 								<?php if (!empty($id_kk)): ?>
 									<a href="<?= site_url("keluarga/kartu_keluarga/1/0/{$id_kk}") ?>" target="_blank" title="Buka Detail Kartu Keluarga di Tab Baru" style="color: #3c8dbc; text-decoration: underline;">
-										<?= $parsed['header']['no_kk'] ?> <i class="fa fa-external-link text-xs"></i>
+										<?= html_escape($parsed['header']['no_kk']) ?> <i class="fa fa-external-link text-xs"></i>
 									</a>
 								<?php else: ?>
-									<?= $parsed['header']['no_kk'] ?>
+									<?= html_escape($parsed['header']['no_kk']) ?>
 								<?php endif; ?>
 							</strong>
 						</td>
 						<th width="20%">Nama Kepala Keluarga</th>
-						<td width="30%"><strong><?= $parsed['header']['kepala_keluarga'] ?></strong></td>
+						<td width="30%"><input type="text" name="header[kepala_keluarga]" class="form-control input-sm" value="<?= html_escape($parsed['header']['kepala_keluarga']) ?>"></td>
 					</tr>
 					<tr>
 						<th>Alamat</th>
 						<td><?= ! empty($parsed['header']['alamat']) ? html_escape($parsed['header']['alamat']) : '<span class="text-muted"><em>(Dikosongkan - mengikuti nama Dusun)</em></span>' ?></td>
 						<th>RT / RW</th>
-						<td>RT <?= $parsed['header']['rt'] ?> / RW <?= $parsed['header']['rw'] ?></td>
+						<td>RT <input type="text" name="header[rt]" class="form-control input-sm" style="width:60px;display:inline-block" value="<?= html_escape($parsed['header']['rt']) ?>"> / RW <input type="text" name="header[rw]" class="form-control input-sm" style="width:60px;display:inline-block" value="<?= html_escape($parsed['header']['rw']) ?>"></td>
 					</tr>
 					<tr>
 						<th>Desa / Kecamatan</th>
-						<td><?= $parsed['header']['desa'] ?> / <?= $parsed['header']['kecamatan'] ?></td>
+						<td><?= html_escape($parsed['header']['desa']) ?> / <?= html_escape($parsed['header']['kecamatan']) ?></td>
 						<th>Kabupaten / Provinsi</th>
-						<td><?= $parsed['header']['kabupaten'] ?> / <?= $parsed['header']['provinsi'] ?></td>
+						<td><?= html_escape($parsed['header']['kabupaten']) ?> / <?= html_escape($parsed['header']['provinsi']) ?></td>
 					</tr>
 					<tr>
 						<th>Tanggal Cetak KK</th>
@@ -107,16 +107,16 @@
 						<tbody>
 							<?php foreach ($parsed['members'] as $idx => $m): ?>
 								<tr>
-									<td class="text-center"><?= $m['no'] ?></td>
+									<td class="text-center"><?= (int) $m['no'] ?></td>
 									<td class="text-center">
 										<?php if (!empty($m['is_nik_sementara_match'])): ?>
-											<span class="label label-info" title="NIK Sementara <?= $m['nik_lama'] ?> akan diperbarui ke NIK Resmi Dukcapil"><i class="fa fa-key"></i> Update NIK Sementara</span>
+											<span class="label label-info" title="NIK Sementara <?= html_escape($m['nik_lama'] ?? '') ?> akan diperbarui ke NIK Resmi Dukcapil"><i class="fa fa-key"></i> Update NIK Sementara</span>
 										<?php elseif (!empty($m['status_dasar']) && $m['status_dasar'] == 2): ?>
 											<span class="label label-danger" title="Penduduk Tercatat Meninggal di DB"><i class="fa fa-times-circle"></i> Meninggal</span>
 										<?php elseif (!empty($m['status_dasar']) && $m['status_dasar'] == 3): ?>
 											<span class="label label-info" title="Penduduk Tercatat Pindah Keluar di DB"><i class="fa fa-arrow-right"></i> Pindah</span>
 										<?php elseif (!empty($m['pindah_kk'])): ?>
-											<span class="label label-warning" title="Pindah dari KK Lama No: <?= $m['no_kk_lama'] ?> (Kepala: <?= $m['kepala_kk_lama'] ?>)"><i class="fa fa-exchange"></i> Pindah KK</span>
+											<span class="label label-warning" title="Pindah dari KK Lama No: <?= html_escape($m['no_kk_lama'] ?? '') ?> (Kepala: <?= html_escape($m['kepala_kk_lama'] ?? '') ?>)"><i class="fa fa-exchange"></i> Pindah KK</span>
 										<?php elseif (!empty($m['is_bayi_lahir'])): ?>
 											<span class="label label-primary" title="Bayi Baru Lahir (akan dicatat sebagai Kelahiran di Laporan Bulanan)"><i class="fa fa-child"></i> Bayi Lahir</span>
 										<?php elseif (!empty($m['db_exists'])): ?>
@@ -132,74 +132,73 @@
 											</div>
 											<span class="text-danger" style="font-size: 11px;"><i class="fa fa-warning"></i> NIK tidak 16 digit</span>
 										<?php else: ?>
-											<strong><?= $m['nik'] ?></strong>
-											<input type="hidden" name="edited_nik[<?= $idx ?>]" value="<?= html_escape($m['nik']) ?>">
+											<input type="text" name="edited_nik[<?= $idx ?>]" value="<?= html_escape($m['nik']) ?>" class="form-control input-sm" maxlength="16">
 										<?php endif; ?>
 										<?php if (!empty($m['is_nik_sementara_match'])): ?>
-											<br><small class="text-muted"><i class="fa fa-info-circle"></i> NIK Lama: <?= $m['nik_lama'] ?></small>
+											<br><small class="text-muted"><i class="fa fa-info-circle"></i> NIK Lama: <?= html_escape($m['nik_lama'] ?? '') ?></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['nama']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['nama'] ?>
+										<input type="text" name="anggota[<?= $idx ?>][nama]" class="form-control input-sm" value="<?= html_escape($m['nama'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['nama'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['nama'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['nama']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['sex']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['sex'] ?>
+										<input type="text" name="anggota[<?= $idx ?>][sex]" class="form-control input-sm" value="<?= html_escape($m['sex'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['sex'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['sex'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['sex']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= (isset($m['diff']['tempatlahir']) || isset($m['diff']['tanggallahir'])) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['tempatlahir'] ?>, <?= $m['tanggallahir'] ? tgl_indo($m['tanggallahir']) : '-' ?>
+										<input type="text" name="anggota[<?= $idx ?>][tempatlahir]" class="form-control input-sm" value="<?= html_escape($m['tempatlahir'] ?? '') ?>" placeholder="tempat lahir"><input type="date" name="anggota[<?= $idx ?>][tanggallahir]" class="form-control input-sm" value="<?= html_escape($m['tanggallahir'] ?? '') ?>">
 										<?php if (isset($m['diff']['tempatlahir']) || isset($m['diff']['tanggallahir'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['tempatlahir'] ?? '' ?>, <?= isset($m['diff']['tanggallahir']) ? tgl_indo($m['diff']['tanggallahir']) : '' ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['tempatlahir'] ?? '') ?>, <?= isset($m['diff']['tanggallahir']) ? tgl_indo($m['diff']['tanggallahir']) : '' ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['agama']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['agama'] ?? '-' ?>
+										<input type="text" name="anggota[<?= $idx ?>][agama]" class="form-control input-sm" value="<?= html_escape($m['agama'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['agama'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['agama'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['agama']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= (isset($m['diff']['status_kawin']) || isset($m['diff']['tanggalperkawinan'])) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= !empty($m['status_kawin']) ? $m['status_kawin'] : '-' ?>
+										<input type="text" name="anggota[<?= $idx ?>][status_kawin]" class="form-control input-sm" value="<?= html_escape($m['status_kawin'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (!empty($m['tanggalperkawinan'])): ?>
 											<br><small class="text-muted"><i class="fa fa-calendar"></i> Tgl: <?= tgl_indo($m['tanggalperkawinan']) ?></small>
 										<?php endif; ?>
 										<?php if (isset($m['diff']['status_kawin']) || isset($m['diff']['tanggalperkawinan'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['status_kawin'] ?? '' ?><?= !empty($m['diff']['tanggalperkawinan']) ? ' - Tgl: ' . tgl_indo($m['diff']['tanggalperkawinan']) : '' ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['status_kawin'] ?? '') ?><?= !empty($m['diff']['tanggalperkawinan']) ? ' - Tgl: ' . tgl_indo($m['diff']['tanggalperkawinan']) : '' ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['golongan_darah']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['golongan_darah'] ?? '-' ?>
+										<input type="text" name="anggota[<?= $idx ?>][golongan_darah]" class="form-control input-sm" value="<?= html_escape($m['golongan_darah'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['golongan_darah'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['golongan_darah'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['golongan_darah']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['pendidikan']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['pendidikan'] ?>
+										<input type="text" name="anggota[<?= $idx ?>][pendidikan]" class="form-control input-sm" value="<?= html_escape($m['pendidikan'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['pendidikan'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['pendidikan'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['pendidikan']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['pekerjaan']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<?= $m['pekerjaan'] ?>
+										<input type="text" name="anggota[<?= $idx ?>][pekerjaan]" class="form-control input-sm" value="<?= html_escape($m['pekerjaan'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['pekerjaan'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['pekerjaan'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['pekerjaan']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['hubungan']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<span class="label label-info"><?= $m['hubungan'] ?></span>
+										<input type="text" name="anggota[<?= $idx ?>][hubungan]" class="form-control input-sm" value="<?= html_escape($m['hubungan'] ?? '') ?>" placeholder="belum terbaca">
 										<?php if (isset($m['diff']['hubungan'])): ?>
-											<br><small class="text-danger"><i>(Lama: <?= $m['diff']['hubungan'] ?>)</i></small>
+											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['hubungan']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
-									<td><?= ($m['nama_ayah'] ?: '-') ?> / <?= ($m['nama_ibu'] ?: '-') ?></td>
+									<td><input type="text" name="anggota[<?= $idx ?>][nama_ayah]" class="form-control input-sm" value="<?= html_escape($m['nama_ayah'] ?? '') ?>" placeholder="nama ayah"><input type="text" name="anggota[<?= $idx ?>][nama_ibu]" class="form-control input-sm" value="<?= html_escape($m['nama_ibu'] ?? '') ?>" placeholder="nama ibu"></td>
 									<td>
 										<?php if (empty($m['db_exists']) || (!empty($m['status_dasar']) && $m['status_dasar'] != 1)): ?>
-											<input type="text" name="alamat_sebelumnya[<?= $m['nik'] ?>]" class="form-control input-sm" placeholder="Alamat asal sebelumnya..." value="<?= html_escape(!empty($m['alamat_sebelumnya']) ? $m['alamat_sebelumnya'] : $parsed['header']['alamat']) ?>" style="min-width: 150px;">
+											<input type="text" name="alamat_sebelumnya[<?= html_escape($m['nik']) ?>]" class="form-control input-sm" placeholder="Alamat asal sebelumnya..." value="<?= html_escape(!empty($m['alamat_sebelumnya']) ? $m['alamat_sebelumnya'] : $parsed['header']['alamat']) ?>" style="min-width: 150px;">
 										<?php else: ?>
 											<span class="text-muted"><i class="fa fa-check"></i> Data DB</span>
 										<?php endif; ?>
@@ -216,7 +215,7 @@
 		<?php $this->load->view('sid/kependudukan/_import_dokumen_penduduk', ['dokumen_penduduk' => $dokumen_penduduk ?? [], 'warning_kk_duplikat' => $warning_kk_duplikat ?? '']); ?>
 
 		<div class="modal-footer">
-			<button type="button" class="btn btn-social btn-flat btn-danger btn-sm" data-dismiss="modal"><i class="fa fa-times"></i> Batal</button>
+			<button type="button" class="btn btn-social btn-flat btn-danger btn-sm" onclick="fetch('<?= site_url('keluarga/batal_import_pdf') ?>',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'impor_token=<?= html_escape($impor_token ?? '') ?>&<?= $this->security->get_csrf_token_name() ?>=<?= $this->security->get_csrf_hash() ?>'}).finally(()=>location.href='<?= site_url('keluarga') ?>')"><i class="fa fa-times"></i> Batal</button>
 			<button type="button" class="btn btn-social btn-flat btn-primary btn-sm" onclick="$('#modalBox .fetched-data').load('<?= site_url('keluarga/dialog_import_pdf') ?>');"><i class="fa fa-upload"></i> Unggah KK Lain</button>
 			<?php if (! empty($warning_kk_duplikat)): ?>
 				<button type="button" class="btn btn-social btn-flat btn-success btn-sm pull-right" id="ok" data-toggle="modal" data-target="#modal-konfirmasi-simpan-kk"><i class="fa fa-save"></i> Simpan ke Database</button>

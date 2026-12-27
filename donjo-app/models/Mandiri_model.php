@@ -501,6 +501,53 @@ class Mandiri_model extends MY_Model
         return $uploadData['file_name'];
     }
 
+    // Lockout server login mandiri: 5 gagal / 15 menit per identitas+IP,
+    // memakai tabel login_attempts yang sama dengan login admin.
+    private function mandiri_identity($id)
+    {
+        return 'mandiri:' . hash('sha256', (string) $id);
+    }
+
+    private function mandiri_terkunci($id)
+    {
+        if (! $this->db->table_exists('login_attempts')) {
+            return false;
+        }
+        $identity = $this->mandiri_identity($id);
+        $ip       = $this->input->ip_address();
+        $sejak    = time() - 900;
+        $this->db->where('username', $identity)->where('ip_address', $ip)->where('time <', $sejak)->delete('login_attempts');
+        $jumlah = $this->db->where('username', $identity)->where('ip_address', $ip)->count_all_results('login_attempts');
+
+        return $jumlah >= 5;
+    }
+
+    private function mandiri_catat_gagal($id)
+    {
+        if ($this->db->table_exists('login_attempts')) {
+            $this->db->insert('login_attempts', [
+                'config_id'  => identitas('id'),
+                'username'   => $this->mandiri_identity($id),
+                'time'       => time(),
+                'ip_address' => $this->input->ip_address(),
+            ]);
+        }
+        if ($this->session->mandiri_try > 2) {
+            $this->session->mandiri_try = $this->session->mandiri_try - 1;
+        } else {
+            $this->session->mandiri_wait = 1;
+        }
+    }
+
+    private function mandiri_bersihkan_gagal($id)
+    {
+        if ($this->db->table_exists('login_attempts')) {
+            $this->db->where('username', $this->mandiri_identity($id))->where('ip_address', $this->input->ip_address())->delete('login_attempts');
+        }
+        $this->session->mandiri_try  = 4;
+        $this->session->mandiri_wait = 0;
+    }
+
     //Login Layanan Mandiri
     public function siteman()
     {
@@ -509,6 +556,13 @@ class Mandiri_model extends MY_Model
         $masuk = $this->input->post();
         $nik   = bilangan($masuk['nik']);
         $pin   = hash_pin(bilangan($masuk['pin']));
+
+        if ($this->mandiri_terkunci($nik)) {
+            $this->session->mandiri_wait = 1;
+            $this->session->login_ektp   = false;
+
+            return;
+        }
 
         $data = $this->config_id('pm')
             ->select('pm.*, p.nama, p.nik, p.tag_id_card, p.sex, p.foto, p.kk_level, p.id_kk, k.no_kk, c.rt, c.rw, c.dusun')
@@ -524,11 +578,7 @@ class Mandiri_model extends MY_Model
         $this->session->aktif = false;
 
         if (! $data) {
-            if ($this->session->mandiri_try > 2) {
-                $this->session->mandiri_try = $this->session->mandiri_try - 1;
-            } else {
-                $this->session->mandiri_wait = 1;
-            }
+            $this->mandiri_catat_gagal($nik);
             $this->session->login_ektp = false;
             return;
         }
@@ -541,7 +591,8 @@ class Mandiri_model extends MY_Model
 
         if ($data->aktif == 1) {
             switch (true) {
-                case $data && $pin == $data->pin:
+                case $data && hash_equals((string) $data->pin, (string) $pin):
+                    $this->mandiri_bersihkan_gagal($nik);
                     $session = [
                         'mandiri'    => 1,
                         'is_login'   => $data,
@@ -550,14 +601,9 @@ class Mandiri_model extends MY_Model
                     $this->session->set_userdata($session);
                     break;
 
-                case $this->session->mandiri_try > 2:
-                    $this->session->mandiri_try = $this->session->mandiri_try - 1;
-                    $this->session->login_ektp  = false;
-                    break;
-
                 default:
-                    $this->session->mandiri_wait = 1;
-                    $this->session->login_ektp   = false;
+                    $this->mandiri_catat_gagal($nik);
+                    $this->session->login_ektp = false;
             }
         }
 
@@ -575,6 +621,13 @@ class Mandiri_model extends MY_Model
         $pin   = hash_pin(bilangan($masuk['pin']));
         $tag   = bilangan($masuk['tag']);
 
+        if ($this->mandiri_terkunci('ektp:' . $tag)) {
+            $this->session->mandiri_wait = 1;
+            $this->session->login_ektp   = true;
+
+            return;
+        }
+
         $data = $this->config_id('pm')
             ->select('pm.*, p.nama, p.nik, p.tag_id_card, p.foto, p.kk_level, p.id_kk, k.no_kk')
             ->from('tweb_penduduk_mandiri pm')
@@ -588,11 +641,7 @@ class Mandiri_model extends MY_Model
         $this->session->aktif = false;
 
         if (! $data) {
-            if ($this->session->mandiri_try > 2) {
-                $this->session->mandiri_try = $this->session->mandiri_try - 1;
-            } else {
-                $this->session->mandiri_wait = 1;
-            }
+            $this->mandiri_catat_gagal('ektp:' . $tag);
             $this->session->login_ektp = true;
             return;
         }
@@ -605,6 +654,7 @@ class Mandiri_model extends MY_Model
         if ($data->aktif == 1) {
             switch (true) {
                 case $data && $this->cek_anjungan && $tag == $data->tag_id_card:
+                    $this->mandiri_bersihkan_gagal('ektp:' . $tag);
                     $session = [
                         'mandiri'    => 1,
                         'is_login'   => $data,
@@ -613,23 +663,19 @@ class Mandiri_model extends MY_Model
                     $this->session->set_userdata($session);
                     break;
 
-                case $data && ! $this->cek_anjungan && $tag == $data->tag_id_card && $pin == $data->pin:
+                case $data && ! $this->cek_anjungan && $tag == $data->tag_id_card && hash_equals((string) $data->pin, (string) $pin):
+                    $this->mandiri_bersihkan_gagal('ektp:' . $tag);
                     $session = [
                         'mandiri'    => 1,
                         'is_login'   => $data,
                         'login_ektp' => true,
                     ];
                     $this->session->set_userdata($session);
-                    break;
-
-                case $this->session->mandiri_try > 2:
-                    $this->session->mandiri_try = $this->session->mandiri_try - 1;
-                    $this->session->login_ektp  = true;
                     break;
 
                 default:
-                    $this->session->mandiri_wait = 1;
-                    $this->session->login_ektp   = true;
+                    $this->mandiri_catat_gagal('ektp:' . $tag);
+                    $this->session->login_ektp = true;
                     break;
             }
         }

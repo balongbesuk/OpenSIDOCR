@@ -733,6 +733,11 @@ class Keluarga extends Admin_Controller
     public function ajax_check_ocr_update()
     {
         $this->redirect_hak_akses('u');
+        if (! is_admin()) {
+            echo json_encode(['status' => false, 'message' => 'Hanya Administrator yang dapat mengelola engine OCR.']);
+
+            return;
+        }
 
         $result = \App\Libraries\KkScanOcrParser::checkPypiUpdates();
         echo json_encode($result);
@@ -741,6 +746,11 @@ class Keluarga extends Admin_Controller
     public function ajax_install_ocr()
     {
         $this->redirect_hak_akses('u');
+        if (! is_admin()) {
+            echo json_encode(['status' => false, 'message' => 'Hanya Administrator yang dapat mengelola engine OCR.']);
+
+            return;
+        }
 
         if (! function_exists('exec')) {
             echo json_encode([
@@ -772,29 +782,20 @@ class Keluarga extends Admin_Controller
 
         // Prioritas 1: Install paket 'onnxruntime', 'rapidocr[onnxruntime]', 'rapidocr', dan 'opencv-python-headless'
         $pyBin  = ! empty($infoBefore['python_binary']) ? $infoBefore['python_binary'] : 'python3';
-        $cmd    = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
+        $cmd    = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir \"onnxruntime>=1.17,<2\" \"rapidocr[onnxruntime]>=2,<4\" \"opencv-python-headless>=4,<5\" 2>&1";
         $output = [];
         @exec($cmd, $output, $code);
 
-        // Fallback PEP 668 (externally managed environment di Debian 12 / Ubuntu 24+)
-        if ($code !== 0) {
-            $cmdPep = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir --break-system-packages onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
-            @exec($cmdPep, $output, $code);
-        }
 
         // Fallback 2: Coba via pip3 jika python3 -m pip gagal
         if (! \App\Libraries\KkScanOcrParser::isAvailable()) {
-            $cmd2 = "{$prefix}pip3 install --user --upgrade onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
+            $cmd2 = "{$prefix}pip3 install --user --upgrade \"onnxruntime>=1.17,<2\" \"rapidocr[onnxruntime]>=2,<4\" \"opencv-python-headless>=4,<5\" 2>&1";
             @exec($cmd2, $output, $code);
-        }
-        if (! \App\Libraries\KkScanOcrParser::isAvailable()) {
-            $cmd2Pep = "{$prefix}pip3 install --user --upgrade --break-system-packages onnxruntime \"rapidocr[onnxruntime]\" rapidocr opencv-python-headless 2>&1";
-            @exec($cmd2Pep, $output, $code);
         }
 
         // Fallback 3: Fallback ke paket lama 'rapidocr_onnxruntime' jika perlu
         if (! \App\Libraries\KkScanOcrParser::isAvailable()) {
-            $cmd3 = "{$prefix}python3 -m pip install --user --upgrade onnxruntime opencv-python-headless rapidocr_onnxruntime 2>&1";
+            $cmd3 = "{$prefix}python3 -m pip install --user --upgrade \"onnxruntime>=1.17,<2\" \"opencv-python-headless>=4,<5\" \"rapidocr-onnxruntime>=1,<2\" 2>&1";
             @exec($cmd3, $output, $code);
         }
 
@@ -830,6 +831,11 @@ class Keluarga extends Admin_Controller
     public function ajax_uninstall_ocr()
     {
         $this->redirect_hak_akses('u');
+        if (! is_admin()) {
+            echo json_encode(['status' => false, 'message' => 'Hanya Administrator yang dapat mengelola engine OCR.']);
+
+            return;
+        }
 
         if (! function_exists('exec')) {
             echo json_encode([
@@ -1030,6 +1036,17 @@ class Keluarga extends Admin_Controller
             redirect('keluarga');
         }
 
+        if (($_FILES['kk_scan']['size'] ?? 0) > 10 * 1024 * 1024) {
+            session_error('Ukuran berkas melebihi 10 MB.');
+            redirect('keluarga');
+        }
+        $mime       = function_exists('mime_content_type') ? mime_content_type($tmpFile) : '';
+        $mimeValid  = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'pdf' => 'application/pdf'];
+        if ($mime && ($mimeValid[$ext] ?? '') !== $mime) {
+            session_error('Isi berkas tidak sesuai formatnya. Unggah foto/scan KK asli.');
+            redirect('keluarga');
+        }
+
         $parsed = \App\Libraries\KkScanOcrParser::parseImage($tmpFile, $_FILES['kk_scan']['name']);
 
         if (empty($parsed['header']['no_kk']) && empty($parsed['members'])) {
@@ -1055,6 +1072,12 @@ class Keluarga extends Admin_Controller
             redirect('keluarga');
         }
 
+        if (($_FILES['kk_pdf']['size'] ?? 0) > 10 * 1024 * 1024
+            || (function_exists('mime_content_type') && mime_content_type($_FILES['kk_pdf']['tmp_name']) !== 'application/pdf')) {
+            session_error('Berkas harus PDF asli maksimal 10 MB.');
+            redirect('keluarga');
+        }
+
         $parsed = \App\Libraries\KkPdfParser::parseFile($_FILES['kk_pdf']['tmp_name']);
         if (! $parsed['status'] || empty($parsed['header']['no_kk'])) {
             session_error('Gagal membaca format Kartu Keluarga PDF. Pastikan file PDF merupakan KK elektronik Dukcapil.');
@@ -1070,10 +1093,16 @@ class Keluarga extends Admin_Controller
         if (! is_dir($target_dir)) {
             mkdir($target_dir, 0755, true);
         }
-        $no_kk = ! empty($parsed['header']['no_kk']) ? $parsed['header']['no_kk'] : 'TEMP_' . date('YmdHis');
-        $filename = $prefix . '_' . $no_kk . '_' . date('YmdHis') . '.' . ($ext ?: 'pdf');
+        // Nama arsip acak: tidak memuat nomor KK dan tidak mudah ditebak.
+        $filename = $prefix . '_' . bin2hex(random_bytes(16)) . '.' . ($ext ?: 'pdf');
         @copy($uploadedFile, $target_dir . $filename);
         $parsed['pdf_file'] = $filename;
+        if (! file_exists($target_dir . '.htaccess')) {
+            @file_put_contents($target_dir . '.htaccess', "Require all denied\nDeny from all\n");
+        }
+        if (! file_exists($target_dir . 'index.html')) {
+            @file_put_contents($target_dir . 'index.html', '');
+        }
 
         $target_kk                 = $this->find_target_kk_for_import($parsed['header']['no_kk'], $parsed['members']);
         $kk                        = $target_kk['kk'];
@@ -1432,7 +1461,11 @@ class Keluarga extends Admin_Controller
             }
         }
 
-        $data['parsed'] = $parsed;
+        // Hasil parse disimpan di server; browser hanya membawa token.
+        $token = bin2hex(random_bytes(16));
+        $this->session->set_userdata('impor_kk_' . $token, $parsed);
+        $data['impor_token'] = $token;
+        $data['parsed']      = $parsed;
 
         if ($this->input->is_ajax_request()) {
             $this->load->view('sid/kependudukan/ajax_import_pdf_preview', $data);
@@ -1441,14 +1474,89 @@ class Keluarga extends Admin_Controller
         }
     }
 
+    private function validasi_impor_kk(array $parsed): string
+    {
+        if (! preg_match('/^\d{16}$/', (string) $parsed['header']['no_kk'])) {
+            return 'Nomor KK harus 16 digit angka.';
+        }
+        if (empty($parsed['members'])) {
+            return 'Tidak ada anggota keluarga yang terbaca.';
+        }
+        foreach ($parsed['members'] as $i => $m) {
+            $no = $i + 1;
+            if (! preg_match('/^\d{16}$/', preg_replace('/[^0-9]/', '', (string) ($m['nik'] ?? '')))) {
+                return "NIK anggota ke-{$no} harus 16 digit angka.";
+            }
+            foreach (['nama', 'sex', 'tanggallahir', 'agama', 'pendidikan', 'pekerjaan', 'status_kawin', 'hubungan'] as $field) {
+                if (trim((string) ($m[$field] ?? '')) === '') {
+                    return "Kolom {$field} anggota ke-{$no} belum terisi. Lengkapi di pratinjau sebelum menyimpan.";
+                }
+            }
+            if (! in_array(strtoupper($m['sex']), ['LAKI-LAKI', 'PEREMPUAN'], true)) {
+                return "Jenis kelamin anggota ke-{$no} tidak valid.";
+            }
+            $tgl = DateTime::createFromFormat('Y-m-d', (string) $m['tanggallahir']);
+            if (! $tgl || $tgl->format('Y-m-d') !== $m['tanggallahir']) {
+                return "Tanggal lahir anggota ke-{$no} tidak valid.";
+            }
+        }
+
+        return '';
+    }
+
+    public function batal_import_pdf()
+    {
+        $this->redirect_hak_akses('u');
+        $token  = (string) $this->input->post('impor_token');
+        $parsed = $token ? $this->session->userdata('impor_kk_' . $token) : null;
+        if (! empty($parsed['pdf_file'])) {
+            @unlink(FCPATH . LOKASI_DOKUMEN . basename($parsed['pdf_file']));
+        }
+        if ($token) {
+            $this->session->unset_userdata('impor_kk_' . $token);
+        }
+        echo json_encode(['status' => true]);
+    }
+
     public function simpan_import_pdf()
     {
         $this->redirect_hak_akses('u');
-        $parsed_raw = $this->input->post('parsed_data');
-        $parsed     = json_decode($parsed_raw, true);
+        $token  = (string) $this->input->post('impor_token');
+        $parsed = $token ? $this->session->userdata('impor_kk_' . $token) : null;
 
         if (empty($parsed) || empty($parsed['header']['no_kk'])) {
-            set_session('error_msg', 'Data Kartu Keluarga tidak valid.');
+            set_session('error_msg', 'Sesi impor tidak ditemukan atau sudah kedaluwarsa. Unggah ulang berkas KK.');
+            redirect('keluarga');
+        }
+        $this->session->unset_userdata('impor_kk_' . $token);
+        $parsed['pdf_file'] = basename((string) ($parsed['pdf_file'] ?? ''));
+
+        // Koreksi operator dari pratinjau, divalidasi sebelum dipakai.
+        $koreksiHeader = $this->input->post('header') ?: [];
+        foreach (['kepala_keluarga', 'alamat', 'rt', 'rw', 'tgl_cetak'] as $field) {
+            if (isset($koreksiHeader[$field])) {
+                $parsed['header'][$field] = trim(strip_tags((string) $koreksiHeader[$field]));
+            }
+        }
+        $koreksi = $this->input->post('anggota') ?: [];
+        foreach ($parsed['members'] as $idx => &$anggota) {
+            foreach (['nama', 'sex', 'tempatlahir', 'tanggallahir', 'agama', 'pendidikan', 'pekerjaan', 'golongan_darah', 'status_kawin', 'tanggalperkawinan', 'hubungan', 'kewarganegaraan', 'nama_ayah', 'nama_ibu'] as $field) {
+                if (isset($koreksi[$idx][$field])) {
+                    $anggota[$field] = trim(strip_tags((string) $koreksi[$idx][$field]));
+                }
+            }
+        }
+        unset($anggota);
+
+        foreach (($this->input->post('edited_nik') ?: []) as $idx => $nikBaru) {
+            if (isset($parsed['members'][$idx])) {
+                $parsed['members'][$idx]['nik'] = preg_replace('/[^0-9]/', '', (string) $nikBaru);
+            }
+        }
+
+        $galat = $this->validasi_impor_kk($parsed);
+        if ($galat) {
+            set_session('error_msg', $galat);
             redirect('keluarga');
         }
 

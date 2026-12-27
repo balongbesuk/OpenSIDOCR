@@ -262,8 +262,15 @@ class User_model extends MY_Model
 
     public function force_logout($username, $password)
     {
+        $ip_address = $this->input->ip_address();
+        if ($this->is_max_login_attempts_exceeded($username, $ip_address) || $this->is_ip_blocked($ip_address)) {
+            return false;
+        }
+
         $user = User::where('username', $username)->status()->first();
         if (! $user) {
+            $this->increase_login_attempts($username, $ip_address);
+
             return false;
         }
 
@@ -273,10 +280,15 @@ class User_model extends MY_Model
             : password_verify($password, $user->password);
 
         if ($authLolos) {
+            if ($this->db->table_exists('login_attempts')) {
+                $this->clear_login_attempts($username, $ip_address);
+            }
             User::where('id', $user->id)->update(['session' => '']);
 
             return true;
         }
+
+        $this->increase_login_attempts($username, $ip_address);
 
         return false;
     }
