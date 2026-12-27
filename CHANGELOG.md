@@ -2,6 +2,9 @@
 
 ## 2026-12-27
 
+### Pratinjau OCR KK dikembalikan seperti semula
+- Fix: pratinjau impor KK kembali read-only seperti sebelum perubahan isi manual (kolom header/anggota ditampilkan sebagai teks, hanya NIK tidak 16 digit yang bisa dikoreksi), dan field OCR yang tidak terbaca kembali memakai nilai bawaan lama (agama/pendidikan/pekerjaan/jenis kelamin/hubungan/status kawin/RT/RW/tanggal cetak/golongan darah/kewarganegaraan). Perbaikan keamanan lain tetap berlaku: output pratinjau di-escape, hasil parse disimpan di sesi server, dan simpan tetap divalidasi.
+
 ### Warning Dependabot (OpenSpout, html2pdf, TinyMCE)
 - Security: `openspout/openspout` 3.7.4 -> 5.18.1 (menutup advisory DoS memori/CPU saat membaca ODS/XLSX jahat) dan `spipu/html2pdf` 5.3.3 -> 5.4.0 (menutup SSRF bypass allowlist). API lama OpenSpout dipetakan lewat shim `app/Compat/OpenSpoutCompat.php`; impor/ekspor XLSX dan pembuatan PDF teruji.
 - Security: aset editor `assets/js/tinymce-651/` diganti TinyMCE 8.12.0 (plugin kustom kodeisian/salintemplate/responsivefilemanager/laporan_keuangan/penerima_bantuan/sotk dipertahankan); plugin mati hr/contextmenu/paste/textcolor/print dihapus dari konfigurasi.

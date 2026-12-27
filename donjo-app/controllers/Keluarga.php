@@ -1489,7 +1489,7 @@ class Keluarga extends Admin_Controller
             }
             foreach (['nama', 'sex', 'tanggallahir', 'agama', 'pendidikan', 'pekerjaan', 'status_kawin', 'hubungan'] as $field) {
                 if (trim((string) ($m[$field] ?? '')) === '') {
-                    return "Kolom {$field} anggota ke-{$no} belum terisi. Lengkapi di pratinjau sebelum menyimpan.";
+                    return "Kolom {$field} anggota ke-{$no} belum terbaca. Ulangi unggah/scan KK yang lebih jelas.";
                 }
             }
             if (! in_array(strtoupper($m['sex']), ['LAKI-LAKI', 'PEREMPUAN'], true)) {
@@ -1530,23 +1530,6 @@ class Keluarga extends Admin_Controller
         }
         $this->session->unset_userdata('impor_kk_' . $token);
         $parsed['pdf_file'] = basename((string) ($parsed['pdf_file'] ?? ''));
-
-        // Koreksi operator dari pratinjau, divalidasi sebelum dipakai.
-        $koreksiHeader = $this->input->post('header') ?: [];
-        foreach (['kepala_keluarga', 'alamat', 'rt', 'rw', 'tgl_cetak'] as $field) {
-            if (isset($koreksiHeader[$field])) {
-                $parsed['header'][$field] = trim(strip_tags((string) $koreksiHeader[$field]));
-            }
-        }
-        $koreksi = $this->input->post('anggota') ?: [];
-        foreach ($parsed['members'] as $idx => &$anggota) {
-            foreach (['nama', 'sex', 'tempatlahir', 'tanggallahir', 'agama', 'pendidikan', 'pekerjaan', 'golongan_darah', 'status_kawin', 'tanggalperkawinan', 'hubungan', 'kewarganegaraan', 'nama_ayah', 'nama_ibu'] as $field) {
-                if (isset($koreksi[$idx][$field])) {
-                    $anggota[$field] = trim(strip_tags((string) $koreksi[$idx][$field]));
-                }
-            }
-        }
-        unset($anggota);
 
         foreach (($this->input->post('edited_nik') ?: []) as $idx => $nikBaru) {
             if (isset($parsed['members'][$idx])) {

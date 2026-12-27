@@ -1153,13 +1153,13 @@ PYTHON;
             'no_kk'           => '',
             'kepala_keluarga' => '',
             'alamat'          => '',
-            'rt'              => '',
-            'rw'              => '',
+            'rt'              => '001',
+            'rw'              => '001',
             'desa'            => '',
             'kecamatan'       => '',
             'kabupaten'       => '',
             'provinsi'        => '',
-            'tgl_cetak'       => '',
+            'tgl_cetak'       => date('Y-m-d'),
         ];
 
         if (empty($items)) {
@@ -1448,7 +1448,7 @@ PYTHON;
                     $tempatLahir = strtoupper($tmMatch[1]);
                 }
 
-                $pendidikan = '';
+                $pendidikan = 'SLTA/SEDERAJAT';
                 if (preg_match('/STRATA\s*(?:III|3)\b/i', $upperLine) || preg_match('/\bS3\b/i', $upperLine)) {
                     $pendidikan = 'STRATA III';
                 } elseif (preg_match('/STRATA\s*(?:II|2)\b/i', $upperLine) || preg_match('/\bS2\b/i', $upperLine)) {
@@ -1471,7 +1471,7 @@ PYTHON;
                     $pendidikan = 'SLTA/SEDERAJAT';
                 }
 
-                $pekerjaan = '';
+                $pekerjaan = 'BELUM/TIDAK BEKERJA';
                 if (preg_match('/BURUH\s*(?:TANI|PERKEBUNAN)/i', $upperLine)) {
                     $pekerjaan = 'BURUH TANI/PERKEBUNAN';
                 } elseif (preg_match('/BURUH\s*NELAYAN/i', $upperLine)) {
@@ -1524,7 +1524,7 @@ PYTHON;
                     $pekerjaan = 'BELUM/TIDAK BEKERJA';
                 }
 
-                $sex = (strpos($upperLine, 'PEREMPUAN') !== false) ? 'PEREMPUAN' : ((strpos($upperLine, 'LAKI') !== false) ? 'LAKI-LAKI' : '');
+                $sex = (strpos($upperLine, 'PEREMPUAN') !== false) ? 'PEREMPUAN' : 'LAKI-LAKI';
 
                 $table1Rows[] = [
                     'nik'          => $nik,
@@ -1532,7 +1532,7 @@ PYTHON;
                     'sex'          => $sex,
                     'tempatlahir'  => $tempatLahir,
                     'tanggallahir' => $tglLahir,
-                    'agama'        => self::deteksiAgama($upperLine),
+                    'agama'        => self::deteksiAgama($upperLine) ?: 'ISLAM',
                     'pendidikan'   => $pendidikan,
                     'pekerjaan'    => $pekerjaan,
                 ];
@@ -1664,10 +1664,19 @@ PYTHON;
         foreach ($table1Rows as $idx => $t1) {
             $t2 = $table2Rows[$idx] ?? [];
 
-            // Hubungan/status kawin yang tidak terbaca dikosongkan agar
-            // operator mengisinya di pratinjau, bukan ditebak dari urutan.
-            $finalHub   = $t2['hubungan'] ?? '';
-            $finalKawin = $t2['status_kawin'] ?? '';
+            if (! empty($t2['hubungan'])) {
+                $finalHub   = $t2['hubungan'];
+                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : ($idx === 0 ? 'KAWIN' : 'BELUM KAWIN');
+            } elseif ($idx === 0) {
+                $finalHub   = 'KEPALA KELUARGA';
+                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : 'KAWIN';
+            } elseif ($idx === 1 && $t1['sex'] === 'PEREMPUAN') {
+                $finalHub   = 'ISTRI';
+                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : 'KAWIN';
+            } else {
+                $finalHub   = 'ANAK';
+                $finalKawin = ! empty($t2['status_kawin']) ? $t2['status_kawin'] : 'BELUM KAWIN';
+            }
 
             $members[] = [
                 'no'                => $idx + 1,
@@ -1679,11 +1688,11 @@ PYTHON;
                 'agama'             => $t1['agama'],
                 'pendidikan'        => $t1['pendidikan'],
                 'pekerjaan'         => $t1['pekerjaan'],
-                'golongan_darah'    => '',
+                'golongan_darah'    => 'TIDAK TAHU',
                 'status_kawin'      => $finalKawin,
                 'tanggalperkawinan' => $t2['tanggalperkawinan'] ?? '',
                 'hubungan'          => $finalHub,
-                'kewarganegaraan'   => '',
+                'kewarganegaraan'   => 'WNI',
                 'nama_ayah'         => $t2['nama_ayah'] ?? '-',
                 'nama_ibu'          => $t2['nama_ibu'] ?? '-',
             ];

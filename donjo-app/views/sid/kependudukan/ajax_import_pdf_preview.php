@@ -47,13 +47,13 @@
 							</strong>
 						</td>
 						<th width="20%">Nama Kepala Keluarga</th>
-						<td width="30%"><input type="text" name="header[kepala_keluarga]" class="form-control input-sm" value="<?= html_escape($parsed['header']['kepala_keluarga']) ?>"></td>
+						<td width="30%"><strong><?= html_escape($parsed['header']['kepala_keluarga']) ?></strong></td>
 					</tr>
 					<tr>
 						<th>Alamat</th>
 						<td><?= ! empty($parsed['header']['alamat']) ? html_escape($parsed['header']['alamat']) : '<span class="text-muted"><em>(Dikosongkan - mengikuti nama Dusun)</em></span>' ?></td>
 						<th>RT / RW</th>
-						<td>RT <input type="text" name="header[rt]" class="form-control input-sm" style="width:60px;display:inline-block" value="<?= html_escape($parsed['header']['rt']) ?>"> / RW <input type="text" name="header[rw]" class="form-control input-sm" style="width:60px;display:inline-block" value="<?= html_escape($parsed['header']['rw']) ?>"></td>
+						<td>RT <?= html_escape($parsed['header']['rt']) ?> / RW <?= html_escape($parsed['header']['rw']) ?></td>
 					</tr>
 					<tr>
 						<th>Desa / Kecamatan</th>
@@ -132,38 +132,38 @@
 											</div>
 											<span class="text-danger" style="font-size: 11px;"><i class="fa fa-warning"></i> NIK tidak 16 digit</span>
 										<?php else: ?>
-											<input type="text" name="edited_nik[<?= $idx ?>]" value="<?= html_escape($m['nik']) ?>" class="form-control input-sm" maxlength="16">
+											<strong><?= html_escape($m['nik']) ?></strong>
 										<?php endif; ?>
 										<?php if (!empty($m['is_nik_sementara_match'])): ?>
 											<br><small class="text-muted"><i class="fa fa-info-circle"></i> NIK Lama: <?= html_escape($m['nik_lama'] ?? '') ?></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['nama']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][nama]" class="form-control input-sm" value="<?= html_escape($m['nama'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['nama'] ?? '-') ?>
 										<?php if (isset($m['diff']['nama'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['nama']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['sex']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][sex]" class="form-control input-sm" value="<?= html_escape($m['sex'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['sex'] ?? '-') ?>
 										<?php if (isset($m['diff']['sex'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['sex']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= (isset($m['diff']['tempatlahir']) || isset($m['diff']['tanggallahir'])) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][tempatlahir]" class="form-control input-sm" value="<?= html_escape($m['tempatlahir'] ?? '') ?>" placeholder="tempat lahir"><input type="date" name="anggota[<?= $idx ?>][tanggallahir]" class="form-control input-sm" value="<?= html_escape($m['tanggallahir'] ?? '') ?>">
+										<?= html_escape($m['tempatlahir'] ?? '-') ?>, <?= !empty($m['tanggallahir']) ? tgl_indo($m['tanggallahir']) : '-' ?>
 										<?php if (isset($m['diff']['tempatlahir']) || isset($m['diff']['tanggallahir'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['tempatlahir'] ?? '') ?>, <?= isset($m['diff']['tanggallahir']) ? tgl_indo($m['diff']['tanggallahir']) : '' ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['agama']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][agama]" class="form-control input-sm" value="<?= html_escape($m['agama'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['agama'] ?? '-') ?>
 										<?php if (isset($m['diff']['agama'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['agama']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= (isset($m['diff']['status_kawin']) || isset($m['diff']['tanggalperkawinan'])) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][status_kawin]" class="form-control input-sm" value="<?= html_escape($m['status_kawin'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['status_kawin'] ?? '-') ?>
 										<?php if (!empty($m['tanggalperkawinan'])): ?>
 											<br><small class="text-muted"><i class="fa fa-calendar"></i> Tgl: <?= tgl_indo($m['tanggalperkawinan']) ?></small>
 										<?php endif; ?>
@@ -172,30 +172,30 @@
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['golongan_darah']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][golongan_darah]" class="form-control input-sm" value="<?= html_escape($m['golongan_darah'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['golongan_darah'] ?? '-') ?>
 										<?php if (isset($m['diff']['golongan_darah'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['golongan_darah']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['pendidikan']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][pendidikan]" class="form-control input-sm" value="<?= html_escape($m['pendidikan'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['pendidikan'] ?? '-') ?>
 										<?php if (isset($m['diff']['pendidikan'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['pendidikan']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['pekerjaan']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][pekerjaan]" class="form-control input-sm" value="<?= html_escape($m['pekerjaan'] ?? '') ?>" placeholder="belum terbaca">
+										<?= html_escape($m['pekerjaan'] ?? '-') ?>
 										<?php if (isset($m['diff']['pekerjaan'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['pekerjaan']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
 									<td <?= isset($m['diff']['hubungan']) ? 'style="background-color: #fff3cd;"' : '' ?>>
-										<input type="text" name="anggota[<?= $idx ?>][hubungan]" class="form-control input-sm" value="<?= html_escape($m['hubungan'] ?? '') ?>" placeholder="belum terbaca">
+										<span class="label label-info"><?= html_escape($m['hubungan'] ?? '-') ?></span>
 										<?php if (isset($m['diff']['hubungan'])): ?>
 											<br><small class="text-danger"><i>(Lama: <?= html_escape($m['diff']['hubungan']) ?>)</i></small>
 										<?php endif; ?>
 									</td>
-									<td><input type="text" name="anggota[<?= $idx ?>][nama_ayah]" class="form-control input-sm" value="<?= html_escape($m['nama_ayah'] ?? '') ?>" placeholder="nama ayah"><input type="text" name="anggota[<?= $idx ?>][nama_ibu]" class="form-control input-sm" value="<?= html_escape($m['nama_ibu'] ?? '') ?>" placeholder="nama ibu"></td>
+									<td><?= html_escape($m['nama_ayah'] ?: '-') ?> / <?= html_escape($m['nama_ibu'] ?: '-') ?></td>
 									<td>
 										<?php if (empty($m['db_exists']) || (!empty($m['status_dasar']) && $m['status_dasar'] != 1)): ?>
 											<input type="text" name="alamat_sebelumnya[<?= html_escape($m['nik']) ?>]" class="form-control input-sm" placeholder="Alamat asal sebelumnya..." value="<?= html_escape(!empty($m['alamat_sebelumnya']) ? $m['alamat_sebelumnya'] : $parsed['header']['alamat']) ?>" style="min-width: 150px;">

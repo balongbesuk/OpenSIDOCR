@@ -125,7 +125,7 @@ Tema sudah dinamis mengikuti nama desa dan domain di pengaturan OpenSID. Untuk m
 ## 🔒 Keamanan, Backup, Restore & Pembaruan
 
 - **Installer OCR hanya Administrator.** Operator biasa tidak dapat memasang/menghapus engine OCR.
-- **Pratinjau impor wajib diperiksa.** Kolom yang tidak terbaca OCR dikosongkan dan harus dilengkapi operator sebelum simpan; hasil parse disimpan di server, bukan dipercaya dari browser.
+- **Pratinjau impor wajib diperiksa.** Pratinjau bersifat read-only (hanya NIK tidak 16 digit yang bisa dikoreksi) dan kolom yang tidak terbaca OCR memakai nilai bawaan, jadi periksa hasilnya sebelum simpan; hasil parse disimpan di server, bukan dipercaya dari browser.
 - **Arsip KK** disimpan dengan nama acak di `desa/upload/dokumen/` (folder diberi `.htaccess` deny; di nginx tambahkan aturan `location ^~ /desa/upload/dokumen/ { deny all; }`).
 - **Backup sebelum update:** updater menyimpan zip kode lama di `desa/upload/backup-updater/` dan membatalkan update bila backup gagal. Untuk kembali, ekstrak zip tersebut menimpa kode (data di `desa/` tidak ikut ditimpa updater).
 - **Restore database** memvalidasi berkas dan membuat snapshot di `desa/upload/backup-restore/` sebelum menghapus tabel; bila validasi/snapshot gagal, data tidak berubah.
