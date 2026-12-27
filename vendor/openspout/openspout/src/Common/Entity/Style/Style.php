@@ -1,549 +1,206 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Common\Entity\Style;
 
 /**
  * Represents a style to be applied to a cell.
  */
-class Style
+final readonly class Style
 {
-    /** Default values */
-    public const DEFAULT_FONT_SIZE = 11;
-    public const DEFAULT_FONT_COLOR = Color::BLACK;
-    public const DEFAULT_FONT_NAME = 'Arial';
+    public const int DEFAULT_FONT_SIZE = 11;
+    public const string DEFAULT_FONT_COLOR = Color::BLACK;
+    public const string DEFAULT_FONT_NAME = 'Arial';
 
-    /** @var null|int Style ID */
-    private $id;
-
-    /** @var bool Whether the font should be bold */
-    private $fontBold = false;
-    /** @var bool Whether the bold property was set */
-    private $hasSetFontBold = false;
-
-    /** @var bool Whether the font should be italic */
-    private $fontItalic = false;
-    /** @var bool Whether the italic property was set */
-    private $hasSetFontItalic = false;
-
-    /** @var bool Whether the font should be underlined */
-    private $fontUnderline = false;
-    /** @var bool Whether the underline property was set */
-    private $hasSetFontUnderline = false;
-
-    /** @var bool Whether the font should be struck through */
-    private $fontStrikethrough = false;
-    /** @var bool Whether the strikethrough property was set */
-    private $hasSetFontStrikethrough = false;
-
-    /** @var int Font size */
-    private $fontSize = self::DEFAULT_FONT_SIZE;
-    /** @var bool Whether the font size property was set */
-    private $hasSetFontSize = false;
-
-    /** @var string Font color */
-    private $fontColor = self::DEFAULT_FONT_COLOR;
-    /** @var bool Whether the font color property was set */
-    private $hasSetFontColor = false;
-
-    /** @var string Font name */
-    private $fontName = self::DEFAULT_FONT_NAME;
-    /** @var bool Whether the font name property was set */
-    private $hasSetFontName = false;
-
-    /** @var bool Whether specific font properties should be applied */
-    private $shouldApplyFont = false;
-
-    /** @var bool Whether specific cell alignment should be applied */
-    private $shouldApplyCellAlignment = false;
-    /** @var string Cell alignment */
-    private $cellAlignment;
-    /** @var bool Whether the cell alignment property was set */
-    private $hasSetCellAlignment = false;
-
-    /** @var bool Whether the text should wrap in the cell (useful for long or multi-lines text) */
-    private $shouldWrapText = false;
-    /** @var bool Whether the wrap text property was set */
-    private $hasSetWrapText = false;
-
-    /** @var bool Whether the cell should shrink to fit to content */
-    private $shouldShrinkToFit = false;
-    /** @var bool Whether the shouldShrinkToFit text property was set */
-    private $hasSetShrinkToFit = false;
-
-    /** @var null|Border */
-    private $border;
-
-    /** @var bool Whether border properties should be applied */
-    private $shouldApplyBorder = false;
-
-    /** @var null|string Background color */
-    private $backgroundColor;
-
-    /** @var bool */
-    private $hasSetBackgroundColor = false;
-
-    /** @var null|string Format */
-    private $format;
-
-    /** @var bool */
-    private $hasSetFormat = false;
-
-    /** @var bool */
-    private $isRegistered = false;
-
-    /** @var bool */
-    private $isEmpty = true;
+    public bool $shouldApplyFont;
 
     /**
-     * @return null|int
+     * @param non-negative-int      $fontSize
+     * @param non-empty-string      $fontColor
+     * @param non-empty-string      $fontName
+     * @param null|non-empty-string $backgroundColor
+     * @param null|non-empty-string $format
      */
-    public function getId()
-    {
-        return $this->id;
+    public function __construct(
+        public bool $fontBold = false,
+        public bool $fontItalic = false,
+        public bool $fontUnderline = false,
+        public bool $fontStrikethrough = false,
+        public int $fontSize = self::DEFAULT_FONT_SIZE,
+        public string $fontColor = self::DEFAULT_FONT_COLOR,
+        public string $fontName = self::DEFAULT_FONT_NAME,
+        public ?CellAlignment $cellAlignment = null,
+        public ?CellVerticalAlignment $cellVerticalAlignment = null,
+        public ?bool $shouldWrapText = null,
+        public int $textRotation = 0,
+        public ?bool $shouldShrinkToFit = null,
+        public ?Border $border = null,
+        public ?string $backgroundColor = null,
+        public ?string $format = null,
+    ) {
+        $this->shouldApplyFont
+            = $this->fontBold
+            || $this->fontItalic
+            || $this->fontUnderline
+            || $this->fontStrikethrough
+            || self::DEFAULT_FONT_SIZE !== $this->fontSize
+            || self::DEFAULT_FONT_COLOR !== $this->fontColor
+            || self::DEFAULT_FONT_NAME !== $this->fontName;
     }
 
-    /**
-     * @param int $id
-     *
-     * @return Style
-     */
-    public function setId($id)
+    public function withFontBold(bool $fontBold): self
     {
-        $this->id = $id;
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontBold'] = $fontBold;
 
-        return $this;
+        return new self(...$values);
     }
 
-    /**
-     * @return null|Border
-     */
-    public function getBorder()
+    public function withFontItalic(bool $fontItalic): self
     {
-        return $this->border;
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontItalic'] = $fontItalic;
+
+        return new self(...$values);
     }
 
-    /**
-     * @return Style
-     */
-    public function setBorder(Border $border)
+    public function withFontUnderline(bool $fontUnderline): self
     {
-        $this->shouldApplyBorder = true;
-        $this->border = $border;
-        $this->isEmpty = false;
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontUnderline'] = $fontUnderline;
 
-        return $this;
+        return new self(...$values);
     }
 
-    /**
-     * @return bool
-     */
-    public function shouldApplyBorder()
+    public function withFontStrikethrough(bool $fontStrikethrough): self
     {
-        return $this->shouldApplyBorder;
-    }
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontStrikethrough'] = $fontStrikethrough;
 
-    /**
-     * @return bool
-     */
-    public function isFontBold()
-    {
-        return $this->fontBold;
-    }
-
-    /**
-     * @return Style
-     */
-    public function setFontBold()
-    {
-        $this->fontBold = true;
-        $this->hasSetFontBold = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetFontBold()
-    {
-        return $this->hasSetFontBold;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isFontItalic()
-    {
-        return $this->fontItalic;
-    }
-
-    /**
-     * @return Style
-     */
-    public function setFontItalic()
-    {
-        $this->fontItalic = true;
-        $this->hasSetFontItalic = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetFontItalic()
-    {
-        return $this->hasSetFontItalic;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isFontUnderline()
-    {
-        return $this->fontUnderline;
-    }
-
-    /**
-     * @return Style
-     */
-    public function setFontUnderline()
-    {
-        $this->fontUnderline = true;
-        $this->hasSetFontUnderline = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetFontUnderline()
-    {
-        return $this->hasSetFontUnderline;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isFontStrikethrough()
-    {
-        return $this->fontStrikethrough;
-    }
-
-    /**
-     * @return Style
-     */
-    public function setFontStrikethrough()
-    {
-        $this->fontStrikethrough = true;
-        $this->hasSetFontStrikethrough = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetFontStrikethrough()
-    {
-        return $this->hasSetFontStrikethrough;
-    }
-
-    /**
-     * @return int
-     */
-    public function getFontSize()
-    {
-        return $this->fontSize;
+        return new self(...$values);
     }
 
     /**
      * @param int $fontSize Font size, in pixels
-     *
-     * @return Style
      */
-    public function setFontSize($fontSize)
+    public function withFontSize(int $fontSize): self
     {
-        $this->fontSize = $fontSize;
-        $this->hasSetFontSize = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontSize'] = $fontSize;
 
-        return $this;
+        return new self(...$values);
     }
 
     /**
-     * @return bool
-     */
-    public function hasSetFontSize()
-    {
-        return $this->hasSetFontSize;
-    }
-
-    /**
-     * @return string
-     */
-    public function getFontColor()
-    {
-        return $this->fontColor;
-    }
-
-    /**
-     * Sets the font color.
-     *
      * @param string $fontColor ARGB color (@see Color)
-     *
-     * @return Style
      */
-    public function setFontColor($fontColor)
+    public function withFontColor(string $fontColor): self
     {
-        $this->fontColor = $fontColor;
-        $this->hasSetFontColor = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontColor'] = $fontColor;
 
-        return $this;
+        return new self(...$values);
+    }
+
+    public function withFontName(string $fontName): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['fontName'] = $fontName;
+
+        return new self(...$values);
+    }
+
+    public function withCellAlignment(?CellAlignment $cellAlignment): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['cellAlignment'] = $cellAlignment;
+
+        return new self(...$values);
+    }
+
+    public function withCellVerticalAlignment(?CellVerticalAlignment $cellVerticalAlignment): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['cellVerticalAlignment'] = $cellVerticalAlignment;
+
+        return new self(...$values);
+    }
+
+    public function withShouldWrapText(bool $shouldWrapText): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['shouldWrapText'] = $shouldWrapText;
+
+        return new self(...$values);
+    }
+
+    public function withTextRotation(int $textRotation): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['textRotation'] = $textRotation;
+
+        return new self(...$values);
+    }
+
+    public function withShouldShrinkToFit(bool $shouldShrinkToFit): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['shouldShrinkToFit'] = $shouldShrinkToFit;
+
+        return new self(...$values);
+    }
+
+    public function withBorder(Border $border): self
+    {
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+
+        if (null !== $this->border) {
+            $mergedParts = $this->border->getParts();
+
+            foreach ($border->getParts() as $part) {
+                $mergedParts[$part->name->value] = $part;
+            }
+
+            $values['border'] = new Border(...array_values($mergedParts));
+        } else {
+            $values['border'] = $border;
+        }
+
+        return new self(...$values);
     }
 
     /**
-     * @return bool
-     */
-    public function hasSetFontColor()
-    {
-        return $this->hasSetFontColor;
-    }
-
-    /**
-     * @return string
-     */
-    public function getFontName()
-    {
-        return $this->fontName;
-    }
-
-    /**
-     * @param string $fontName Name of the font to use
-     *
-     * @return Style
-     */
-    public function setFontName($fontName)
-    {
-        $this->fontName = $fontName;
-        $this->hasSetFontName = true;
-        $this->shouldApplyFont = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetFontName()
-    {
-        return $this->hasSetFontName;
-    }
-
-    /**
-     * @return string
-     */
-    public function getCellAlignment()
-    {
-        return $this->cellAlignment;
-    }
-
-    /**
-     * @param string $cellAlignment The cell alignment
-     *
-     * @return Style
-     */
-    public function setCellAlignment($cellAlignment)
-    {
-        $this->cellAlignment = $cellAlignment;
-        $this->hasSetCellAlignment = true;
-        $this->shouldApplyCellAlignment = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetCellAlignment()
-    {
-        return $this->hasSetCellAlignment;
-    }
-
-    /**
-     * @return bool Whether specific cell alignment should be applied
-     */
-    public function shouldApplyCellAlignment()
-    {
-        return $this->shouldApplyCellAlignment;
-    }
-
-    /**
-     * @return bool
-     */
-    public function shouldWrapText()
-    {
-        return $this->shouldWrapText;
-    }
-
-    /**
-     * @param bool $shouldWrap Should the text be wrapped
-     *
-     * @return Style
-     */
-    public function setShouldWrapText($shouldWrap = true)
-    {
-        $this->shouldWrapText = $shouldWrap;
-        $this->hasSetWrapText = true;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetWrapText()
-    {
-        return $this->hasSetWrapText;
-    }
-
-    /**
-     * @return bool Whether specific font properties should be applied
-     */
-    public function shouldApplyFont()
-    {
-        return $this->shouldApplyFont;
-    }
-
-    /**
-     * Sets the background color.
-     *
      * @param string $color ARGB color (@see Color)
-     *
-     * @return Style
      */
-    public function setBackgroundColor($color)
+    public function withBackgroundColor(string $color): self
     {
-        $this->hasSetBackgroundColor = true;
-        $this->backgroundColor = $color;
-        $this->isEmpty = false;
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['backgroundColor'] = $color;
 
-        return $this;
+        return new self(...$values);
     }
 
-    /**
-     * @return null|string
-     */
-    public function getBackgroundColor()
+    public function withFormat(string $format): self
     {
-        return $this->backgroundColor;
-    }
+        $values = get_object_vars($this);
+        unset($values['shouldApplyFont']);
+        $values['format'] = $format;
 
-    /**
-     * @return bool Whether the background color should be applied
-     */
-    public function shouldApplyBackgroundColor()
-    {
-        return $this->hasSetBackgroundColor;
-    }
-
-    /**
-     * Sets format.
-     *
-     * @param string $format
-     *
-     * @return Style
-     */
-    public function setFormat($format)
-    {
-        $this->hasSetFormat = true;
-        $this->format = $format;
-        $this->isEmpty = false;
-
-        return $this;
-    }
-
-    /**
-     * @return null|string
-     */
-    public function getFormat()
-    {
-        return $this->format;
-    }
-
-    /**
-     * @return bool Whether format should be applied
-     */
-    public function shouldApplyFormat()
-    {
-        return $this->hasSetFormat;
-    }
-
-    public function isRegistered(): bool
-    {
-        return $this->isRegistered;
-    }
-
-    public function markAsRegistered(?int $id): void
-    {
-        $this->setId($id);
-        $this->isRegistered = true;
-    }
-
-    public function unmarkAsRegistered(): void
-    {
-        $this->setId(0);
-        $this->isRegistered = false;
-    }
-
-    public function isEmpty(): bool
-    {
-        return $this->isEmpty;
-    }
-
-    /**
-     * Sets should shrink to fit.
-     *
-     * @param bool $shrinkToFit
-     *
-     * @return Style
-     */
-    public function setShouldShrinkToFit($shrinkToFit = true)
-    {
-        $this->hasSetShrinkToFit = true;
-        $this->shouldShrinkToFit = $shrinkToFit;
-
-        return $this;
-    }
-
-    /**
-     * @return bool Whether format should be applied
-     */
-    public function shouldShrinkToFit()
-    {
-        return $this->shouldShrinkToFit;
-    }
-
-    /**
-     * @return bool
-     */
-    public function hasSetShrinkToFit()
-    {
-        return $this->hasSetShrinkToFit;
+        return new self(...$values);
     }
 }

@@ -1,46 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Reader\Common\Manager;
 
+use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
-use OpenSpout\Reader\Common\Creator\InternalEntityFactoryInterface;
 
-class RowManager
+/**
+ * @internal
+ */
+final readonly class RowManager
 {
-    /** @var InternalEntityFactoryInterface Factory to create entities */
-    private $entityFactory;
-
-    /**
-     * @param InternalEntityFactoryInterface $entityFactory Factory to create entities
-     */
-    public function __construct(InternalEntityFactoryInterface $entityFactory)
-    {
-        $this->entityFactory = $entityFactory;
-    }
-
-    /**
-     * Detect whether a row is considered empty.
-     * An empty row has all of its cells empty.
-     *
-     * @return bool
-     */
-    public function isEmpty(Row $row)
-    {
-        foreach ($row->getCells() as $cell) {
-            if (!$cell->isEmpty()) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Fills the missing indexes of a row with empty cells.
-     *
-     * @return Row
-     */
-    public function fillMissingIndexesWithEmptyCells(Row $row)
+    public function fillMissingIndexesWithEmptyCells(Row $row): Row
     {
         $numCells = $row->getNumCells();
 
@@ -48,7 +20,7 @@ class RowManager
             return $row;
         }
 
-        $rowCells = $row->getCells();
+        $rowCells = $row->cells;
         $maxCellIndex = $numCells;
 
         /**
@@ -62,17 +34,15 @@ class RowManager
 
         for ($cellIndex = 0; $cellIndex < $maxCellIndex; ++$cellIndex) {
             if (!isset($rowCells[$cellIndex])) {
-                $row->setCellAtIndex($this->entityFactory->createCell(''), $cellIndex);
+                $rowCells[$cellIndex] = Cell::fromValue('');
                 $needsSorting = true;
             }
         }
 
         if ($needsSorting) {
-            $rowCells = $row->getCells();
             ksort($rowCells);
-            $row->setCells($rowCells);
         }
 
-        return $row;
+        return $row->withCells($rowCells);
     }
 }

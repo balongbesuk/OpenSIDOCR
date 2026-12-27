@@ -1,109 +1,109 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Common\Entity;
 
+use DateInterval;
+use DateTimeInterface;
+use InvalidArgumentException;
+use OpenSpout\Common\Entity\Comment\TextRun;
 use OpenSpout\Common\Entity\Style\Style;
 
-class Row
+final readonly class Row
 {
-    /**
-     * The cells in this row.
-     *
-     * @var Cell[]
-     */
-    protected $cells = [];
+    public const float DEFAULT_HEIGHT = 0;
+    public const int DEFAULT_OUTLINE_LEVEL = 0;
+    public const int MAX_OUTLINE_LEVEL = 7;
 
     /**
-     * The row style.
-     *
-     * @var Style
+     * @param array<non-negative-int, Cell> $cells
+     * @param int<0, 7>                     $outlineLevel Outline (group) level of the row
+     * @param bool                          $hidden       Whether the row itself is hidden (as rows of a collapsed outline group have to be)
+     * @param bool                          $collapsed    Whether the adjacent outline group one level deeper is collapsed
      */
-    protected $style;
-
-    /**
-     * Row height (default is 15).
-     *
-     * @var string
-     */
-    protected $height = '15';
-
-    /**
-     * Row constructor.
-     *
-     * @param Cell[]     $cells
-     * @param null|Style $style
-     */
-    public function __construct(array $cells, $style)
-    {
-        $this
-            ->setCells($cells)
-            ->setStyle($style)
-        ;
-    }
-
-    /**
-     * @return Cell[] $cells
-     */
-    public function getCells()
-    {
-        return $this->cells;
-    }
-
-    /**
-     * @param Cell[] $cells
-     *
-     * @return Row
-     */
-    public function setCells(array $cells)
-    {
-        $this->cells = [];
-        foreach ($cells as $cell) {
-            $this->addCell($cell);
+    public function __construct(
+        public array $cells,
+        public float $height = self::DEFAULT_HEIGHT,
+        public int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL,
+        public bool $hidden = false,
+        public bool $collapsed = false,
+    ) {
+        if (0 > $this->outlineLevel || self::MAX_OUTLINE_LEVEL < $this->outlineLevel) {
+            throw new InvalidArgumentException(\sprintf(
+                'Outline level must be between 0 and %s, %s provided',
+                self::MAX_OUTLINE_LEVEL,
+                $this->outlineLevel
+            ));
         }
 
-        return $this;
+        $lastIndex = -1;
+        foreach ($this->cells as $index => $cell) {
+            if (!\is_int($index) || 0 > $index) {
+                throw new InvalidArgumentException(\sprintf(
+                    'Cell indexes must be non-negative integers, %s',
+                    $index
+                ));
+            }
+            if (!$cell instanceof Cell) {
+                throw new InvalidArgumentException(\sprintf(
+                    'Cells must be instance of %s, %s provided at index %s',
+                    Cell::class,
+                    get_debug_type($cell),
+                    $index
+                ));
+            }
+            if ($index <= $lastIndex) {
+                // see https://github.com/openspout/openspout/issues/362 for details
+                throw new InvalidArgumentException(\sprintf(
+                    'Cell indexes must be in ascending order, index %s is not greater than previous index %s. Run `\ksort()` on the cell array.',
+                    $index,
+                    $lastIndex
+                ));
+            }
+            $lastIndex = $index;
+        }
     }
 
     /**
-     * @param int $cellIndex
-     *
-     * @return Row
+     * @param array<non-negative-int, Cell> $cells
      */
-    public function setCellAtIndex(Cell $cell, $cellIndex)
+    public function withCells(array $cells): self
     {
-        $this->cells[$cellIndex] = $cell;
-
-        return $this;
+        return new self($cells, $this->height, $this->outlineLevel, $this->hidden, $this->collapsed);
     }
 
-    /**
-     * @param int $cellIndex
-     *
-     * @return null|Cell
-     */
-    public function getCellAtIndex($cellIndex)
+    public function withHeight(float $height): self
     {
-        return $this->cells[$cellIndex] ?? null;
+        return new self($this->cells, $height, $this->outlineLevel, $this->hidden, $this->collapsed);
     }
 
     /**
-     * @return Row
+     * @param int<0, 7> $outlineLevel
      */
-    public function addCell(Cell $cell)
+    public function withOutlineLevel(int $outlineLevel): self
     {
-        $this->cells[] = $cell;
+        return new self($this->cells, $this->height, $outlineLevel, $this->hidden, $this->collapsed);
+    }
 
-        return $this;
+    public function withHidden(bool $hidden): self
+    {
+        return new self($this->cells, $this->height, $this->outlineLevel, $hidden, $this->collapsed);
+    }
+
+    public function withCollapsed(bool $collapsed): self
+    {
+        return new self($this->cells, $this->height, $this->outlineLevel, $this->hidden, $collapsed);
     }
 
     /**
-     * @return int
+     * @return non-negative-int
      */
-    public function getNumCells()
+    public function getNumCells(): int
     {
         // When using "setCellAtIndex", it's possible to
         // have "$this->cells" contain holes.
-        if (empty($this->cells)) {
+        if ([] === $this->cells) {
             return 0;
         }
 
@@ -111,56 +111,66 @@ class Row
     }
 
     /**
-     * @return Style
+     * @return array<non-negative-int, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> The row values, as array
      */
-    public function getStyle()
+    public function toArray(): array
     {
-        return $this->style;
-    }
-
-    /**
-     * @param null|Style $style
-     *
-     * @return Row
-     */
-    public function setStyle($style)
-    {
-        $this->style = $style ?: new Style();
-
-        return $this;
-    }
-
-    /**
-     * @return array The row values, as array
-     */
-    public function toArray()
-    {
-        return array_map(function (Cell $cell) {
+        return array_map(static function (Cell $cell): array|bool|DateInterval|DateTimeInterface|float|int|string|null {
             return $cell->getValue();
         }, $this->cells);
     }
 
-    /**
-     * Set row height.
-     *
-     * @param string $height
-     *
-     * @return Row
-     */
-    public function setHeight($height)
+    public function isEmpty(): bool
     {
-        $this->height = $height;
+        foreach ($this->cells as $cell) {
+            if (!$cell instanceof Cell\EmptyCell) {
+                return false;
+            }
+        }
 
-        return $this;
+        return true;
     }
 
     /**
-     * Returns row height.
-     *
-     * @return string
+     * @param array<array-key, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> $cellValues
+     * @param int<0, 7>                                                                             $outlineLevel
+     * @param bool                                                                                  $detectFormulas Whether strings starting with "=" become a FormulaCell, see Cell::fromValue()
      */
-    public function getHeight()
+    public static function fromValues(array $cellValues, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $detectFormulas = true): self
     {
-        return $this->height;
+        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue) use ($detectFormulas): Cell {
+            return Cell::fromValue($cellValue, detectFormulas: $detectFormulas);
+        }, $cellValues);
+
+        return new self(array_values($cells), $height, $outlineLevel, $hidden, $collapsed);
+    }
+
+    /**
+     * @param array<array-key, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> $cellValues
+     * @param array<array-key, Style>                                                               $columnStyles
+     * @param int<0, 7>                                                                             $outlineLevel
+     * @param bool                                                                                  $detectFormulas Whether strings starting with "=" become a FormulaCell, see Cell::fromValue()
+     */
+    public static function fromValuesWithStyles(array $cellValues, array $columnStyles, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $detectFormulas = true): self
+    {
+        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue, int|string $key) use ($columnStyles, $detectFormulas): Cell {
+            return Cell::fromValue($cellValue, $columnStyles[$key] ?? null, detectFormulas: $detectFormulas);
+        }, $cellValues, array_keys($cellValues));
+
+        return new self($cells, $height, $outlineLevel, $hidden, $collapsed);
+    }
+
+    /**
+     * @param array<array-key, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> $cellValues
+     * @param int<0, 7>                                                                             $outlineLevel
+     * @param bool                                                                                  $detectFormulas Whether strings starting with "=" become a FormulaCell, see Cell::fromValue()
+     */
+    public static function fromValuesWithStyle(array $cellValues, Style $cellStyle, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $detectFormulas = true): self
+    {
+        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue) use ($cellStyle, $detectFormulas): Cell {
+            return Cell::fromValue($cellValue, $cellStyle, detectFormulas: $detectFormulas);
+        }, $cellValues);
+
+        return new self(array_values($cells), $height, $outlineLevel, $hidden, $collapsed);
     }
 }

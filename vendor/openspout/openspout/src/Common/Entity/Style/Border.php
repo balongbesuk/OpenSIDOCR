@@ -1,80 +1,59 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Common\Entity\Style;
 
-class Border
+final readonly class Border
 {
-    public const LEFT = 'left';
-    public const RIGHT = 'right';
-    public const TOP = 'top';
-    public const BOTTOM = 'bottom';
+    /** @var array<non-empty-string, BorderPart> */
+    private array $parts;
 
-    public const STYLE_NONE = 'none';
-    public const STYLE_SOLID = 'solid';
-    public const STYLE_DASHED = 'dashed';
-    public const STYLE_DOTTED = 'dotted';
-    public const STYLE_DOUBLE = 'double';
-
-    public const WIDTH_THIN = 'thin';
-    public const WIDTH_MEDIUM = 'medium';
-    public const WIDTH_THICK = 'thick';
-
-    /** @var array A list of BorderPart objects for this border. */
-    private $parts = [];
-
-    public function __construct(array $borderParts = [])
+    public function __construct(BorderPart ...$borderParts)
     {
-        $this->setParts($borderParts);
+        $parts = [];
+        foreach ($borderParts as $borderPart) {
+            $parts[$borderPart->name->value] = $borderPart;
+        }
+        $this->parts = $parts;
+    }
+
+    public function getPart(BorderName $name): ?BorderPart
+    {
+        return $this->parts[$name->value] ?? null;
     }
 
     /**
-     * @param string $name The name of the border part
-     *
-     * @return null|BorderPart
+     * @return array<non-empty-string, BorderPart>
      */
-    public function getPart($name)
-    {
-        return $this->hasPart($name) ? $this->parts[$name] : null;
-    }
-
-    /**
-     * @param string $name The name of the border part
-     *
-     * @return bool
-     */
-    public function hasPart($name)
-    {
-        return isset($this->parts[$name]);
-    }
-
-    /**
-     * @return array
-     */
-    public function getParts()
+    public function getParts(): array
     {
         return $this->parts;
     }
 
-    /**
-     * Set BorderParts.
-     *
-     * @param array $parts
-     */
-    public function setParts($parts)
+    public function withBorderPart(BorderPart $borderPart): self
     {
-        $this->parts = [];
-        foreach ($parts as $part) {
-            $this->addPart($part);
-        }
+        $parts = $this->parts;
+        $parts[$borderPart->name->value] = $borderPart;
+
+        return new self(...array_values($parts));
     }
 
-    /**
-     * @return Border
-     */
-    public function addPart(BorderPart $borderPart)
+    public function withoutBorder(BorderName $name): self
     {
-        $this->parts[$borderPart->getName()] = $borderPart;
+        $parts = $this->parts;
+        unset($parts[$name->value]);
 
-        return $this;
+        return new self(...array_values($parts));
+    }
+
+    public function withBorderParts(BorderPart ...$borderParts): self
+    {
+        $parts = $this->parts;
+        foreach ($borderParts as $borderPart) {
+            $parts[$borderPart->name->value] = $borderPart;
+        }
+
+        return new self(...array_values($parts));
     }
 }

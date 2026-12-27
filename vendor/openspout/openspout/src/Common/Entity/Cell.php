@@ -1,227 +1,76 @@
 <?php
 
+declare(strict_types=1);
+
 namespace OpenSpout\Common\Entity;
 
+use DateInterval;
+use DateTimeInterface;
+use OpenSpout\Common\Entity\Cell\BooleanCell;
+use OpenSpout\Common\Entity\Cell\DateIntervalCell;
+use OpenSpout\Common\Entity\Cell\DateTimeCell;
+use OpenSpout\Common\Entity\Cell\EmptyCell;
+use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Cell\NumericCell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Cell\TextRunCell;
+use OpenSpout\Common\Entity\Comment\Comment;
+use OpenSpout\Common\Entity\Comment\TextRun;
 use OpenSpout\Common\Entity\Style\Style;
-use OpenSpout\Common\Helper\CellTypeHelper;
 
-class Cell
+abstract readonly class Cell
 {
-    /**
-     * Numeric cell type (whole numbers, fractional numbers, dates).
-     */
-    public const TYPE_NUMERIC = 0;
+    public function __construct(
+        public ?Style $style = null,
+        public ?Comment $comment = null,
+    ) {}
 
     /**
-     * String (text) cell type.
+     * @return null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]
      */
-    public const TYPE_STRING = 1;
+    abstract public function getValue(): array|bool|DateInterval|DateTimeInterface|float|int|string|null;
+
+    abstract public function withStyle(Style $style): static;
+
+    abstract public function withoutStyle(): static;
+
+    abstract public function withComment(Comment $comment): static;
+
+    abstract public function withoutComment(): static;
 
     /**
-     * Formula cell type
-     * Not used at the moment.
+     * @param null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[] $value
+     * @param bool                                                                $detectFormulas Whether strings starting with "=" become a FormulaCell: disable it for untrusted data
      */
-    public const TYPE_FORMULA = 2;
-
-    /**
-     * Empty cell type.
-     */
-    public const TYPE_EMPTY = 3;
-
-    /**
-     * Boolean cell type.
-     */
-    public const TYPE_BOOLEAN = 4;
-
-    /**
-     * Date cell type.
-     */
-    public const TYPE_DATE = 5;
-
-    /**
-     * Error cell type.
-     */
-    public const TYPE_ERROR = 6;
-
-    /**
-     * The value of this cell.
-     *
-     * @var null|mixed
-     */
-    protected $value;
-
-    /**
-     * The cell type.
-     *
-     * @var null|int
-     */
-    protected $type;
-
-    /**
-     * The cell style.
-     *
-     * @var Style
-     */
-    protected $style;
-
-    /**
-     * @param null|mixed $value
-     */
-    public function __construct($value, Style $style = null)
-    {
-        $this->setValue($value);
-        $this->setStyle($style);
-    }
-
-    /**
-     * @return string
-     */
-    public function __toString()
-    {
-        return (string) $this->getValue();
-    }
-
-    /**
-     * @param null|mixed $value
-     */
-    public function setValue($value)
-    {
-        $this->value = $value;
-        $this->type = $this->detectType($value);
-    }
-
-    /**
-     * @return null|mixed
-     */
-    public function getValue()
-    {
-        return !$this->isError() ? $this->value : null;
-    }
-
-    /**
-     * @return mixed
-     */
-    public function getValueEvenIfError()
-    {
-        return $this->value;
-    }
-
-    /**
-     * @param null|Style $style
-     */
-    public function setStyle($style)
-    {
-        $this->style = $style ?: new Style();
-    }
-
-    /**
-     * @return Style
-     */
-    public function getStyle()
-    {
-        return $this->style;
-    }
-
-    /**
-     * @return null|int
-     */
-    public function getType()
-    {
-        return $this->type;
-    }
-
-    /**
-     * @param int $type
-     */
-    public function setType($type)
-    {
-        $this->type = $type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isBoolean()
-    {
-        return self::TYPE_BOOLEAN === $this->type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isEmpty()
-    {
-        return self::TYPE_EMPTY === $this->type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isNumeric()
-    {
-        return self::TYPE_NUMERIC === $this->type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isString()
-    {
-        return self::TYPE_STRING === $this->type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isDate()
-    {
-        return self::TYPE_DATE === $this->type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isFormula()
-    {
-        return self::TYPE_FORMULA === $this->type;
-    }
-
-    /**
-     * @return bool
-     */
-    public function isError()
-    {
-        return self::TYPE_ERROR === $this->type;
-    }
-
-    /**
-     * Get the current value type.
-     *
-     * @param null|mixed $value
-     *
-     * @return int
-     */
-    protected function detectType($value)
-    {
-        if (CellTypeHelper::isBoolean($value)) {
-            return self::TYPE_BOOLEAN;
+    final public static function fromValue(
+        array|bool|DateInterval|DateTimeInterface|float|int|string|null $value,
+        ?Style $style = null,
+        ?Comment $comment = null,
+        Hyperlink|string|null $hyperlinkUrl = null,
+        bool $detectFormulas = true,
+    ): self {
+        if (\is_array($value)) {
+            return new TextRunCell($value, $style, $comment);
         }
-        if (CellTypeHelper::isEmpty($value)) {
-            return self::TYPE_EMPTY;
+        if (\is_bool($value)) {
+            return new BooleanCell($value, $style, $comment);
         }
-        if (CellTypeHelper::isNumeric($value)) {
-            return self::TYPE_NUMERIC;
+        if (null === $value || '' === $value) {
+            return new EmptyCell($value, $style, $comment);
         }
-        if (CellTypeHelper::isDateTimeOrDateInterval($value)) {
-            return self::TYPE_DATE;
+        if (\is_int($value) || \is_float($value)) {
+            return new NumericCell($value, $style, $comment);
         }
-        if (CellTypeHelper::isFormula($value)) {
-            return self::TYPE_FORMULA;
+        if ($value instanceof DateTimeInterface) {
+            return new DateTimeCell($value, $style, $comment);
         }
-        if (CellTypeHelper::isNonEmptyString($value)) {
-            return self::TYPE_STRING;
+        if ($value instanceof DateInterval) {
+            return new DateIntervalCell($value, $style, $comment);
+        }
+        if ($detectFormulas && isset($value[0]) && '=' === $value[0]) {
+            return new FormulaCell($value, null, $style, $comment);
         }
 
-        return self::TYPE_ERROR;
+        return new StringCell($value, $style, $comment, $hyperlinkUrl);
     }
 }
