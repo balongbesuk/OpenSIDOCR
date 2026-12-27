@@ -2,6 +2,12 @@
 
 ## 2026-12-27
 
+### Warning Dependabot (OpenSpout, html2pdf, TinyMCE)
+- Security: `openspout/openspout` 3.7.4 -> 5.18.1 (menutup advisory DoS memori/CPU saat membaca ODS/XLSX jahat) dan `spipu/html2pdf` 5.3.3 -> 5.4.0 (menutup SSRF bypass allowlist). API lama OpenSpout dipetakan lewat shim `app/Compat/OpenSpoutCompat.php`; impor/ekspor XLSX dan pembuatan PDF teruji.
+- Security: aset editor `assets/js/tinymce-651/` diganti TinyMCE 8.12.0 (plugin kustom kodeisian/salintemplate/responsivefilemanager/laporan_keuangan/penerima_bantuan/sotk dipertahankan); plugin mati hr/contextmenu/paste/textcolor/print dihapus dari konfigurasi.
+- **Syarat PHP naik ke 8.4** (OpenSpout 5.15.5+ hanya PHP 8.4+, html2pdf 5.4 PHP 8.3+); dukungan PHP 7.4/8.2 tidak lagi berlaku untuk versi ini.
+- Sisa advisory yang tidak terjangkau di aplikasi ini: nesbot/carbon (format/durasi dari input panjang tidak ada jalurnya), firebase/php-jwt (transitif google/apiclient), tecnickcom/tcpdf 6.x (SSRF resource remote, tanpa patch di 6.x).
+
 ### Kode isian kades
 - Fix: kode template surat `[nama_kades]`, `[jabatan_kades]`, dan `[alamat_kades]` kini terdeteksi dan terganti dari data kepala desa (nama/jabatan pamong kepala desa, alamat dari data penduduknya atau alamat kantor desa bila tidak terhubung), di editor TinyMCE maupun surat RTF.
 

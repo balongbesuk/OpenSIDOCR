@@ -70,9 +70,8 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Toolbar Grafik Responsif & Sejajar**: Beralih antarmuka grafik batang, lingkaran (*pie*), dan garis (*line*) dengan preservasi query filter aktif serta tampilan tombol cetak yang sejajar rapi.
 - **Laporan Cetak Resmi Standar A4**: Fitur cetak terintegrasi yang otomatis menampilkan Kop Surat Pemerintahan Desa, cakupan wilayah terpilih, membuka seluruh baris data rincian, menyembunyikan elemen web, serta menyertakan lembar tanda tangan pengesahan Kepala Desa.
 
-### 7. Kompatibilitas Penuh Dual-PHP (PHP 7.4 & PHP 8.2)
-- **Dukungan Penuh PHP 8.2**: Pengerasan penanganan tipe data, perbaikan *unquoted array keys*, pemanggilan *static method*, serta pencegahan fatal error pada 20 kelompok modul panel admin dan tema publik.
-- **Tetap Mendukung PHP 7.4**: Menjaga fleksibilitas bagi instansi/desa yang masih menggunakan server berbasis PHP 7.4 tanpa memerlukan modifikasi ulang (*backward compatible*).
+### 7. Syarat PHP 8.4
+- Sejak pembaruan keamanan OpenSpout 5.18.1 dan html2pdf 5.4.0 (2026-12-27), versi ini memerlukan **PHP 8.4+**. Dukungan PHP 7.4/8.2 pada rilis sebelumnya tidak lagi berlaku.
 
 ### 8. Integrasi Cetak Dokumen In-App & Redesain Survei Kepuasan Layanan Mandiri
 - **Cetak In-App Terpadu**: Pratinjau dan cetak Biodata Penduduk serta Salinan Kartu Keluarga (KK) kini tampil langsung di dalam antarmuka Layanan Mandiri tanpa membuka tab baru di peramban, dilengkapi toolbar navigasi cepat dan tata letak cetak dokumen A4 presisi (`@media print`).
@@ -84,7 +83,7 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Versi Rilis**: **v1.2.3** ([Lihat Catatan Rilis Lengkap](catatan_rilis.md))
 - **Versi Basis**: **OpenSID v2403.0.0**
 - **Framework**: CodeIgniter 3
-- **Lingkungan PHP**: **PHP 7.4 & PHP 8.2** *(Dual-Compatibility)*
+- **Lingkungan PHP**: **PHP 8.4+**
 - **Database**: MySQL 5.7+ / MySQL 8.x LTS / MariaDB
 
 ---

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "cfacfb0102e688e4ce595bd8050a0985",
+    "content-hash": "8451a682f6da85cdba8304e4c7d3a7bc",
     "packages": [
         {
             "name": "agungsugiarto/codeigniter-datables",
@@ -1879,16 +1879,16 @@
         },
         {
             "name": "openspout/openspout",
-            "version": "v3.7.4",
+            "version": "v5.18.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/openspout/openspout.git",
-                "reference": "dfbbd53b5edcd486b45a37f6a04fac33073c70f3"
+                "reference": "d087bf673da3ecf916287b6d0823ad6758958354"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/openspout/openspout/zipball/dfbbd53b5edcd486b45a37f6a04fac33073c70f3",
-                "reference": "dfbbd53b5edcd486b45a37f6a04fac33073c70f3",
+                "url": "https://api.github.com/repos/openspout/openspout/zipball/d087bf673da3ecf916287b6d0823ad6758958354",
+                "reference": "d087bf673da3ecf916287b6d0823ad6758958354",
                 "shasum": ""
             },
             "require": {
@@ -1897,18 +1897,25 @@
                 "ext-libxml": "*",
                 "ext-xmlreader": "*",
                 "ext-zip": "*",
-                "php": "~7.3.0 || ~7.4.0 || ~8.0.0 || ~8.1.0"
+                "php": "~8.4.0 || ~8.5.0 || ~8.6.0"
             },
             "require-dev": {
+                "ext-fileinfo": "*",
+                "ext-mbstring": "*",
+                "ext-openssl": "*",
                 "ext-zlib": "*",
-                "friendsofphp/php-cs-fixer": "^3.4",
-                "phpstan/phpstan": "^1.4",
-                "phpstan/phpstan-phpunit": "^1.0",
-                "phpunit/phpunit": "^9.5"
+                "friendsofphp/php-cs-fixer": "^3.95.33",
+                "infection/infection": "^0.35.16",
+                "phpbench/phpbench": "^1.7.1",
+                "phpstan/phpstan": "^2.4.1",
+                "phpstan/phpstan-phpunit": "^2.1.11",
+                "phpstan/phpstan-strict-rules": "^2.1.3",
+                "phpunit/phpunit": "^13.5.5"
             },
             "suggest": {
-                "ext-iconv": "To handle non UTF-8 CSV files (if \"php-intl\" is not already installed or is too limited)",
-                "ext-intl": "To handle non UTF-8 CSV files (if \"iconv\" is not already installed)"
+                "ext-iconv": "To handle non UTF-8 CSV files (if \"php-mbstring\" is not already installed or is too limited)",
+                "ext-mbstring": "To handle non UTF-8 CSV files (if \"iconv\" is not already installed)",
+                "ext-openssl": "To read and write password-protected XLSX files"
             },
             "type": "library",
             "extra": {
@@ -1952,7 +1959,7 @@
             ],
             "support": {
                 "issues": "https://github.com/openspout/openspout/issues",
-                "source": "https://github.com/openspout/openspout/tree/v3.7.4"
+                "source": "https://github.com/openspout/openspout/tree/v5.18.1"
             },
             "funding": [
                 {
@@ -1964,7 +1971,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2022-03-31T06:15:15+00:00"
+            "time": "2026-12-25T17:25:02+00:00",
+            "published-time": "2026-12-25T17:30:20+00:00"
         },
         {
             "name": "paragonie/constant_time_encoding",
@@ -2730,26 +2738,26 @@
         },
         {
             "name": "spipu/html2pdf",
-            "version": "v5.3.3",
+            "version": "v5.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spipu/html2pdf.git",
-                "reference": "98416dd8eadd3b966f41430b841d3e4dd6eadc6f"
+                "reference": "814ce3ce45817dc25dc1a0815ad6c7c1be83c9a2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spipu/html2pdf/zipball/98416dd8eadd3b966f41430b841d3e4dd6eadc6f",
-                "reference": "98416dd8eadd3b966f41430b841d3e4dd6eadc6f",
+                "url": "https://api.github.com/repos/spipu/html2pdf/zipball/814ce3ce45817dc25dc1a0815ad6c7c1be83c9a2",
+                "reference": "814ce3ce45817dc25dc1a0815ad6c7c1be83c9a2",
                 "shasum": ""
             },
             "require": {
                 "ext-gd": "*",
                 "ext-mbstring": "*",
-                "php": "^7.2 || ^8.0",
-                "tecnickcom/tcpdf": "^6.8"
+                "php": "^8.3",
+                "tecnickcom/tcpdf": "^6.11"
             },
             "require-dev": {
-                "phpunit/phpunit": "^5.0 || ^9.0"
+                "phpunit/phpunit": "^12.0"
             },
             "suggest": {
                 "ext-gd": "Allows to embed images into the PDF",
@@ -2781,10 +2789,10 @@
             ],
             "support": {
                 "issues": "https://github.com/spipu/html2pdf/issues",
-                "source": "https://github.com/spipu/html2pdf/tree/v5.3.3"
+                "source": "https://github.com/spipu/html2pdf/tree/v5.4.0"
             },
-            "time": "2025-06-08T21:47:59+00:00",
-            "published-time": "2025-06-08T21:51:54+00:00"
+            "time": "2026-12-13T01:51:49+00:00",
+            "published-time": "2026-12-13T01:59:50+00:00"
         },
         {
             "name": "symfony/console",
@@ -4688,7 +4696,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^7.3 || ^8.0"
+        "php": "^8.4"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"

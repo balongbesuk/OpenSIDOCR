@@ -697,10 +697,10 @@ class Suplemen_model extends MY_Model
 
         // Deklarasi Style
         $border = (new BorderBuilder())
-            ->setBorderTop(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
-            ->setBorderBottom(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
-            ->setBorderRight(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
-            ->setBorderLeft(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
+            ->setBorderTop(Color::BLACK, 'thin', 'solid')
+            ->setBorderBottom(Color::BLACK, 'thin', 'solid')
+            ->setBorderRight(Color::BLACK, 'thin', 'solid')
+            ->setBorderLeft(Color::BLACK, 'thin', 'solid')
             ->build();
 
         $borderStyle = (new StyleBuilder())
@@ -824,7 +824,7 @@ class Suplemen_model extends MY_Model
                 }
 
                 foreach ($sheet->getRowIterator() as $row) {
-                    $cells   = $row->getCells();
+                    $cells   = $row->cells;
                     $peserta = trim((string) $cells[0]); // NIK atau No_kk sesuai sasaran
 
                     // Data terakhir

@@ -120,7 +120,7 @@ class Analisis_import_model extends MY_Model
         $master = [];
 
         foreach ($sheet->getRowIterator() as $index => $row) {
-            $cells = $row->getCells();
+            $cells = $row->cells;
 
             switch ($index) {
                 case 1: // Nama analisis
@@ -187,7 +187,7 @@ class Analisis_import_model extends MY_Model
             if ($index == 1) {
                 continue;
             } // Abaikan baris judul
-            $cells = $row->getCells();
+            $cells = $row->cells;
             // Tambahkan indikator
             $indikator                = [];
             $indikator['id_master']   = $id_master;
@@ -242,7 +242,7 @@ class Analisis_import_model extends MY_Model
             if ($index == 1) {
                 continue;
             } // Abaikan baris judul
-            $cells = $row->getCells();
+            $cells = $row->cells;
             // Tambahkan parameter
             $parameter                 = [];
             $parameter['id_indikator'] = $this->get_id_indikator($cells[0]->getValue(), $id_master);
@@ -278,7 +278,7 @@ class Analisis_import_model extends MY_Model
             if ($index == 1) {
                 continue;
             } // Abaikan baris judul
-            $cells = $row->getCells();
+            $cells = $row->cells;
             // Tambahkan parameter
             $klasifikasi              = [];
             $klasifikasi['id_master'] = $id_master;

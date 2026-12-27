@@ -123,9 +123,9 @@
           promotion: false,
           theme: 'silver',
           plugins: [
-            'advlist', 'autolink', 'link', 'image', 'lists', 'charmap', 'print', 'preview', 'hr', 'anchor', 'pagebreak',
+            'advlist', 'autolink', 'link', 'image', 'lists', 'charmap', 'preview', 'anchor', 'pagebreak',
             'searchreplace', 'wordcount', 'visualblocks', 'visualchars', 'insertdatetime', 'media', 'nonbreaking',
-            'table', 'contextmenu', 'directionality', 'emoticons', 'paste', 'textcolor', 'code'
+            'table', 'directionality', 'emoticons', 'code'
           ],
           toolbar1: "undo redo | bold italic underline | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | blocks",
           toolbar2: "| link unlink anchor | image media | forecolor backcolor | print preview code | fontfamily fontsize",

@@ -597,7 +597,7 @@ class Rtm_model extends MY_Model
                     $nomor_baris++;
 
                     $rowData = [];
-                    $cells   = $row->getCells();
+                    $cells   = $row->cells;
 
                     foreach ($cells as $cell) {
                         $rowData[] = $cell->getValue();

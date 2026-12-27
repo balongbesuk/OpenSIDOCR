@@ -21,9 +21,9 @@
                 height: "{{ $height ?? 700 }}",
                 // theme: 'silver',
                 plugins: [
-                    'advlist', 'autolink', 'lists', 'charmap', 'hr', 'pagebreak', 'searchreplace',
+                    'advlist', 'autolink', 'lists', 'charmap', 'pagebreak', 'searchreplace',
                     'wordcount', 'visualblocks', 'visualchars', 'insertdatetime', 'nonbreaking',
-                    'table', 'contextmenu', 'directionality', 'emoticons', 'paste', 'textcolor', 'code',
+                    'table', 'directionality', 'emoticons', 'code',
                     'responsivefilemanager', 'salintemplate', 'kodeisian',
 
                 ],

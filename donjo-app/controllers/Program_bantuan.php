@@ -372,7 +372,7 @@ class Program_bantuan extends Admin_Controller
                     $field          = ['id', 'nama', 'sasaran', 'ndesc', 'asaldana', 'sdate', 'edate'];
 
                     foreach ($sheet->getRowIterator() as $row) {
-                        $cells = $row->getCells();
+                        $cells = $row->cells;
                         $title = (string) $cells[0];
                         $value = $this->cek_is_date($cells[1]);
 
@@ -434,7 +434,7 @@ class Program_bantuan extends Admin_Controller
 
                     foreach ($sheet->getRowIterator() as $row) {
                         $no_baris++;
-                        $cells   = $row->getCells();
+                        $cells   = $row->cells;
                         $peserta = (string) $cells[0];
                         $nik     = (string) $cells[2];
 

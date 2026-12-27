@@ -186,9 +186,9 @@ class Analisis_master extends Admin_Controller
     private function style_baris()
     {
         $border = (new BorderBuilder())
-            ->setBorderBottom(null, Border::WIDTH_THIN)
-            ->setBorderRight(null, Border::WIDTH_THIN)
-            ->setBorderLeft(null, Border::WIDTH_THIN)
+            ->setBorderBottom(null, 'thin')
+            ->setBorderRight(null, 'thin')
+            ->setBorderLeft(null, 'thin')
             ->build();
 
         return (new StyleBuilder())

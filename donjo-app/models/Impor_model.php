@@ -750,7 +750,7 @@ class Impor_model extends MY_Model
                 }
 
                 $data_excel = collect($sheet->getRowIterator())->map(static function ($row) {
-                    return collect($row->getCells())->map(static function ($cell) {
+                    return collect($row->cells)->map(static function ($cell) {
                         return $cell->getValue();
                     });
                 })

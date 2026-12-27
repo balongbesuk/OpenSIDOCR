@@ -130,10 +130,10 @@ class Buku_tamu extends Anjungan_Controller
 
         // Deklarasi Style
         $border = (new BorderBuilder())
-            ->setBorderTop(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
-            ->setBorderBottom(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
-            ->setBorderRight(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
-            ->setBorderLeft(Color::BLACK, Border::WIDTH_THIN, Border::STYLE_SOLID)
+            ->setBorderTop(Color::BLACK, 'thin', 'solid')
+            ->setBorderBottom(Color::BLACK, 'thin', 'solid')
+            ->setBorderRight(Color::BLACK, 'thin', 'solid')
+            ->setBorderLeft(Color::BLACK, 'thin', 'solid')
             ->build();
 
         $borderStyle = (new StyleBuilder())

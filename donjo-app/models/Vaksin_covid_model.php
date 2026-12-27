@@ -904,7 +904,7 @@ class Vaksin_covid_model extends MY_Model
 
                     $nomor_baris++;
 
-                    $cells = $row->getCells();
+                    $cells = $row->cells;
 
 
 

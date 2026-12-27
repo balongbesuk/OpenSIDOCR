@@ -28,6 +28,7 @@ class ComposerStaticInit0c941610dcf6f9eb9c543219a916f15d
         'c905303744f29c32abf39880d9e36c05' => __DIR__ . '/..' . '/agungsugiarto/codeigniter-datables/src/helper.php',
         'a8d3953fd9959404dd22d3dfcd0a79f0' => __DIR__ . '/..' . '/google/apiclient/src/aliases.php',
         '667aeda72477189d0494fecd327c3641' => __DIR__ . '/..' . '/symfony/var-dumper/Resources/functions/dump.php',
+        '0c9575034b00ab871f67870c5e43b587' => __DIR__ . '/../..' . '/app/Compat/OpenSpoutCompat.php',
     );
 
     public static $prefixLengthsPsr4 = array (

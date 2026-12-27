@@ -27,4 +27,5 @@ return array(
     'c905303744f29c32abf39880d9e36c05' => $vendorDir . '/agungsugiarto/codeigniter-datables/src/helper.php',
     'a8d3953fd9959404dd22d3dfcd0a79f0' => $vendorDir . '/google/apiclient/src/aliases.php',
     '667aeda72477189d0494fecd327c3641' => $vendorDir . '/symfony/var-dumper/Resources/functions/dump.php',
+    '0c9575034b00ab871f67870c5e43b587' => $baseDir . '/app/Compat/OpenSpoutCompat.php',
 );

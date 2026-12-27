@@ -63,10 +63,10 @@
                 height: 700,
                 theme: 'silver',
                 plugins: [
-                    'advlist', 'autolink', 'lists', 'charmap', 'hr', 'pagebreak',
+                    'advlist', 'autolink', 'lists', 'charmap', 'pagebreak',
                     'searchreplace', 'wordcount', 'visualblocks', 'visualchars', 'insertdatetime',
                     'nonbreaking',
-                    'table', 'contextmenu', 'directionality', 'emoticons', 'paste', 'textcolor',
+                    'table', 'directionality', 'emoticons', 'textcolor',
                 ],
                 toolbar1: "removeformat | bold italic underline | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | blocks fontfamily fontsizeinput",
                 image_advtab: true,
