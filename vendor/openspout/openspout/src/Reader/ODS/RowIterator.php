@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\ODS;
 
-use DOMElement;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\IOException;
@@ -12,6 +11,7 @@ use OpenSpout\Reader\Common\XMLProcessor;
 use OpenSpout\Reader\Exception\InvalidValueException;
 use OpenSpout\Reader\Exception\IteratorNotRewindableException;
 use OpenSpout\Reader\Exception\SharedStringNotFoundException;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\ODS\Helper\CellValueFormatter;
 use OpenSpout\Reader\RowIteratorInterface;
 use OpenSpout\Reader\Wrapper\XMLReader;
@@ -25,6 +25,13 @@ final class RowIterator implements RowIteratorInterface
     public const XML_NODE_ROW = 'table:table-row';
     public const XML_NODE_CELL = 'table:table-cell';
     public const MAX_COLUMNS_EXCEL = 16384;
+    public const MAX_ROWS_EXCEL = 1048576;
+
+    /**
+     * Maximum number of spaces the "text:c" attributes can expand to within a single row:
+     * it matches the maximum number of characters an Excel cell can contain.
+     */
+    public const MAX_REPEATED_SPACES_PER_ROW = 32767;
 
     /**
      * Definition of XML attribute used to parse data.
@@ -69,6 +76,9 @@ final class RowIterator implements RowIteratorInterface
 
     /** @var bool Whether at least one cell has been read for the row currently being processed */
     private bool $hasAlreadyReadOneCellInCurrentRow = false;
+
+    /** @var int Number of repeated spaces the row currently being processed can still expand to */
+    private int $numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
 
     public function __construct(
         Options $options,
@@ -184,8 +194,16 @@ final class RowIterator implements RowIteratorInterface
     private function readDataForNextRow(): void
     {
         $this->currentlyProcessedRow = new Row([], null);
+        $this->numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
 
-        $this->xmlProcessor->readUntilStopped();
+        $wasStoppedByCallback = $this->xmlProcessor->readUntilStopped();
+
+        // The XML reader may stop without error before the closing tag is found
+        // (e.g. libxml2 >= 2.15 after refusing to expand entities exceeding the amplification limit).
+        // Without this, the iterator would yield empty rows forever.
+        if (!$wasStoppedByCallback) {
+            $this->hasReachedEndOfFile = true;
+        }
 
         $this->rowBuffer = $this->currentlyProcessedRow;
     }
@@ -215,16 +233,11 @@ final class RowIterator implements RowIteratorInterface
     {
         $currentNumColumnsRepeated = $this->getNumColumnsRepeatedForCurrentNode($xmlReader);
 
-        // NOTE: expand() will automatically decode all XML entities of the child nodes
-        /** @var DOMElement $node */
-        $node = $xmlReader->expand();
-        $currentCell = $this->getCell($node);
+        $currentCell = $this->getCell($xmlReader);
 
         // process cell N only after having read cell N+1 (see below why)
         if ($this->hasAlreadyReadOneCellInCurrentRow) {
-            for ($i = 0; $i < $this->numColumnsRepeated; ++$i) {
-                $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
-            }
+            $this->appendLastProcessedCellToCurrentRow($this->numColumnsRepeated);
         }
 
         $this->hasAlreadyReadOneCellInCurrentRow = true;
@@ -258,18 +271,37 @@ final class RowIterator implements RowIteratorInterface
         // In Excel, the number of supported columns is 16384, but we don't want to returns rows with
         // always 16384 cells.
         if (($numCellsInCurrentlyProcessedRow + $actualNumColumnsRepeated) !== self::MAX_COLUMNS_EXCEL) {
-            for ($i = 0; $i < $actualNumColumnsRepeated; ++$i) {
-                $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
-            }
+            $this->appendLastProcessedCellToCurrentRow($actualNumColumnsRepeated);
         }
 
         // If we are processing row N and the row is repeated M times,
         // then the next row to be processed will be row (N+M).
-        $this->nextRowIndexToBeProcessed += $this->numRowsRepeated;
+        // The "table:number-rows-repeated" attribute comes from the (untrusted) file, so:
+        //   - a row is always returned at least once: with M <= 0 the iterator would never read the next row;
+        //   - repetitions never go past MAX_ROWS_EXCEL: a tiny file could otherwise make us return
+        //     the same row billions of times (or overflow the integer row index).
+        // Rows actually present in the file are still all returned.
+        $numRowsLeftBeforeMax = self::MAX_ROWS_EXCEL - ($this->nextRowIndexToBeProcessed - 1);
+        $this->nextRowIndexToBeProcessed += max(1, min($this->numRowsRepeated, $numRowsLeftBeforeMax));
 
         // at this point, we have all the data we need for the row
         // so that we can populate the buffer
         return XMLProcessor::PROCESSING_STOP;
+    }
+
+    /**
+     * Appends the last processed cell to the current row as many times as requested,
+     * without ever letting the row grow beyond MAX_COLUMNS_EXCEL cells.
+     * The "table:number-columns-repeated" attribute comes from the (untrusted) file:
+     * without this cap, a tiny file could make us allocate billions of cells.
+     */
+    private function appendLastProcessedCellToCurrentRow(int $numTimes): void
+    {
+        $numTimes = min($numTimes, self::MAX_COLUMNS_EXCEL - \count($this->currentlyProcessedRow->getCells()));
+
+        for ($i = 0; $i < $numTimes; ++$i) {
+            $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
+        }
     }
 
     /**
@@ -308,17 +340,33 @@ final class RowIterator implements RowIteratorInterface
     }
 
     /**
-     * Returns the cell with (unescaped) correctly marshalled, cell value associated to the given XML node.
+     * Returns the cell with (unescaped) correctly marshalled, cell value of the cell which the given XML reader is positioned on.
+     * Once done, the XML reader is positioned on the end of that cell.
      *
      * @return Cell The cell set with the associated with the cell
+     *
+     * @throws IOException If the cell is malformed or its text is too long
      */
-    private function getCell(DOMElement $node): Cell
+    private function getCell(XMLReader $xmlReader): Cell
     {
+        $cellDepth = $xmlReader->depth;
+        $isSelfClosing = $xmlReader->isEmptyElement;
+
         try {
-            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node);
-            $cell = Cell::fromValue($cellValue);
-        } catch (InvalidValueException $exception) {
-            $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);
+            try {
+                $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($xmlReader, $this->numRepeatedSpacesLeft);
+                $cell = Cell::fromValue($cellValue);
+            } catch (InvalidValueException $exception) {
+                $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);
+            }
+
+            // Skip what is left of the cell
+            $isInCell = !$isSelfClosing && ($xmlReader->depth > $cellDepth || XMLReader::END_ELEMENT !== $xmlReader->nodeType);
+            while ($isInCell) {
+                $isInCell = $xmlReader->readNextDescendantElement($cellDepth);
+            }
+        } catch (XMLProcessingException $exception) {
+            throw new IOException("The content.xml file is invalid and cannot be read. [{$exception->getMessage()}]", previous: $exception);
         }
 
         return $cell;

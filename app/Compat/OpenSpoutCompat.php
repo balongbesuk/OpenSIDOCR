@@ -1,9 +1,9 @@
 <?php
 /**
- * Shim kompatibilitas API OpenSpout 3 -> 4.28.
+ * Shim kompatibilitas API OpenSpout 3 -> 4.33.
  * Kode aplikasi lama memakai Factory/Builder yang dihapus di OpenSpout 4+.
- * Shim ini memetakan panggilan lama ke API OpenSpout 4.28 (versi terakhir
- * yang mendukung PHP 8.2; 4.29+ mensyaratkan PHP 8.3+, 5.x PHP 8.4+).
+ * Shim ini memetakan panggilan lama ke API OpenSpout 4.33 (mensyaratkan
+ * PHP 8.3+; 5.x mensyaratkan PHP 8.4+).
  */
 
 namespace OpenSpout\Writer\Common\Creator\Style;
@@ -86,12 +86,10 @@ use OpenSpout\Reader\XLSX\Options as XlsxOptions;
 use OpenSpout\Reader\XLSX\Reader as XlsxReader;
 
 /**
- * Penjaga berkas XLSX/ODS sebelum dibaca OpenSpout 4.28.
- * Advisory GHSA-84qc-g7hh-cwgg (atribut tak terbatas pada elemen XML
- * menyebabkan memory exhaustion) baru diperbaiki di OpenSpout 5.16.1
- * yang mensyaratkan PHP 8.4. Selama masih di PHP 8.2, berkas dengan
- * elemen XML ber-atribut berlebihan atau isi unzip terlalu besar
- * ditolak sebelum reader menyentuhnya.
+ * Penjaga berkas XLSX/ODS sebelum dibaca OpenSpout.
+ * Berkas dengan elemen XML ber-atribut berlebihan atau isi unzip
+ * terlalu besar ditolak sebelum reader menyentuhnya (pertahanan
+ * berlapis di atas tambalan OpenSpout 4.33.2).
  */
 class SpreadsheetGuard
 {

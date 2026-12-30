@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-30
+
+### Migrasi PHP 8.3 dan tambalan advisory
+- Syarat PHP naik dari 8.2 ke **8.3** (`composer.json` `php: ^8.3`, `config.platform.php: 8.3.0`). Hosting balongbesuk.desa.id sudah berjalan di PHP 8.3.36 dan instalasi lokal teruji di PHP 8.3.38 sebelum syarat repo dinaikkan. Instalasi yang masih PHP 8.2 harus naik versi PHP dulu; updater memeriksa syarat PHP paket sebelum menimpa berkas.
+- `openspout/openspout` 4.28.5 -> **4.33.2**: menutup 3 advisory OpenSpout (termasuk XLSX/ODS reader memory exhaustion) yang tambalannya mensyaratkan PHP 8.3+. Penjaga berkas spreadsheet di aplikasi tetap dipertahankan.
+- `spipu/html2pdf` 5.3.3 -> **5.4.0**: menutup advisory SSRF bypass allowlist. Pembuatan PDF tetap tidak mengizinkan host remote.
+- Ikut naik sebagai dependensi: `carbonphp/carbon-doctrine-types` 2.1.1 -> 3.2.1 dan `symfony/translation` 5.4.45 -> 6.4.51.
+- Sisa `composer audit`: 5 advisory pada 2 paket — `nesbot/carbon` 2.74.0 (4, tambalan hanya di Carbon 3.17+, lini mayor baru) dan `tecnickcom/tcpdf` 6.11.4 (1, tambalan hanya di TCPDF 7.0+). Keduanya menunggu migrasi mayor tersendiri.
+
 ## 2026-12-28
 
 ### Error log pantau timeout dan rotasi gambar

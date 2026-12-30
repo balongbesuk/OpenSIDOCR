@@ -70,8 +70,8 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Toolbar Grafik Responsif & Sejajar**: Beralih antarmuka grafik batang, lingkaran (*pie*), dan garis (*line*) dengan preservasi query filter aktif serta tampilan tombol cetak yang sejajar rapi.
 - **Laporan Cetak Resmi Standar A4**: Fitur cetak terintegrasi yang otomatis menampilkan Kop Surat Pemerintahan Desa, cakupan wilayah terpilih, membuka seluruh baris data rincian, menyembunyikan elemen web, serta menyertakan lembar tanda tangan pengesahan Kepala Desa.
 
-### 7. Syarat PHP 8.2
-- Versi ini mendukung **PHP 8.2+** (termasuk 8.3/8.4). OpenSpout memakai 4.28.5 (versi terakhir yang mendukung PHP 8.2; 4.29+ mensyaratkan PHP 8.3+, 5.x PHP 8.4+) dan html2pdf 5.3.3 (5.4.0 mensyaratkan PHP 8.3+), dengan mitigasi di aplikasi untuk advisory yang belum terpatch di versi tersebut: berkas XLSX/ODS ber-atribut XML berlebihan ditolak sebelum dibaca, dan html2pdf tidak mengizinkan host remote apa pun. Bila server sudah PHP 8.4, pertimbangkan naik ke OpenSpout 5.x + html2pdf 5.4.0 untuk patch penuh.
+### 7. Syarat PHP 8.3
+- Versi ini mensyaratkan **PHP 8.3+** (termasuk 8.4); PHP 8.2 tidak lagi didukung. OpenSpout memakai 4.33.2 dan html2pdf 5.4.0, keduanya versi tambalan keamanan yang mensyaratkan PHP 8.3+. Mitigasi di aplikasi tetap dipertahankan: berkas XLSX/ODS ber-atribut XML berlebihan ditolak sebelum dibaca, dan html2pdf tidak mengizinkan host remote apa pun.
 
 ### 8. Integrasi Cetak Dokumen In-App & Redesain Survei Kepuasan Layanan Mandiri
 - **Cetak In-App Terpadu**: Pratinjau dan cetak Biodata Penduduk serta Salinan Kartu Keluarga (KK) kini tampil langsung di dalam antarmuka Layanan Mandiri tanpa membuka tab baru di peramban, dilengkapi toolbar navigasi cepat dan tata letak cetak dokumen A4 presisi (`@media print`).
@@ -83,7 +83,7 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Versi Rilis**: **v1.2.3** ([Lihat Catatan Rilis Lengkap](catatan_rilis.md))
 - **Versi Basis**: **OpenSID v2403.0.0**
 - **Framework**: CodeIgniter 3
-- **Lingkungan PHP**: **PHP 8.2+**
+- **Lingkungan PHP**: **PHP 8.3+**
 - **Database**: MySQL 5.7+ / MySQL 8.x LTS / MariaDB
 
 ---
