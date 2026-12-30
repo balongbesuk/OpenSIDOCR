@@ -27,25 +27,18 @@ abstract class FileDumper implements DumperInterface
 {
     /**
      * A template for the relative paths to files.
-     *
-     * @var string
      */
-    protected $relativePathTemplate = '%domain%.%locale%.%extension%';
+    protected string $relativePathTemplate = '%domain%.%locale%.%extension%';
 
     /**
      * Sets the template for the relative paths to files.
-     *
-     * @return void
      */
-    public function setRelativePathTemplate(string $relativePathTemplate)
+    public function setRelativePathTemplate(string $relativePathTemplate): void
     {
         $this->relativePathTemplate = $relativePathTemplate;
     }
 
-    /**
-     * @return void
-     */
-    public function dump(MessageCatalogue $messages, array $options = [])
+    public function dump(MessageCatalogue $messages, array $options = []): void
     {
         if (!\array_key_exists('path', $options)) {
             throw new InvalidArgumentException('The file dumper needs a path option.');
@@ -54,25 +47,19 @@ abstract class FileDumper implements DumperInterface
         // save a file for each domain
         foreach ($messages->getDomains() as $domain) {
             $fullpath = $options['path'].'/'.$this->getRelativePath($domain, $messages->getLocale());
-            if (!file_exists($fullpath)) {
-                $directory = \dirname($fullpath);
-                if (!file_exists($directory) && !@mkdir($directory, 0o777, true) && !is_dir($directory)) {
-                    throw new RuntimeException(\sprintf('Unable to create directory "%s".', $directory));
-                }
-            }
 
             $intlDomain = $domain.MessageCatalogue::INTL_DOMAIN_SUFFIX;
             $intlMessages = $messages->all($intlDomain);
 
             if ($intlMessages) {
                 $intlPath = $options['path'].'/'.$this->getRelativePath($intlDomain, $messages->getLocale());
-                file_put_contents($intlPath, $this->formatCatalogue($messages, $intlDomain, $options));
+                $this->writeFile($intlPath, $this->formatCatalogue($messages, $intlDomain, $options));
 
                 $messages->replace([], $intlDomain);
 
                 try {
                     if ($messages->all($domain)) {
-                        file_put_contents($fullpath, $this->formatCatalogue($messages, $domain, $options));
+                        $this->writeFile($fullpath, $this->formatCatalogue($messages, $domain, $options));
                     }
                     continue;
                 } finally {
@@ -80,7 +67,7 @@ abstract class FileDumper implements DumperInterface
                 }
             }
 
-            file_put_contents($fullpath, $this->formatCatalogue($messages, $domain, $options));
+            $this->writeFile($fullpath, $this->formatCatalogue($messages, $domain, $options));
         }
     }
 
@@ -93,6 +80,18 @@ abstract class FileDumper implements DumperInterface
      * Gets the file extension of the dumper.
      */
     abstract protected function getExtension(): string;
+
+    private function writeFile(string $path, string $contents): void
+    {
+        $directory = \dirname($path);
+        if (!is_dir($directory) && !@mkdir($directory, 0o777, true) && !is_dir($directory)) {
+            throw new RuntimeException(\sprintf('Unable to create directory "%s".', $directory));
+        }
+
+        if (\strlen($contents) !== @file_put_contents($path, $contents)) {
+            throw new RuntimeException(\sprintf('Unable to write translation file "%s".', $path));
+        }
+    }
 
     /**
      * Gets the relative file path using the template.
