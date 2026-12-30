@@ -3,7 +3,7 @@
 ## 2026-12-30
 
 ### Migrasi PHP 8.3 dan tambalan advisory
-- Syarat PHP naik dari 8.2 ke **8.3** (`composer.json` `php: ^8.3`, `config.platform.php: 8.3.0`). Hosting balongbesuk.desa.id sudah berjalan di PHP 8.3.36 dan instalasi lokal teruji di PHP 8.3.38 sebelum syarat repo dinaikkan. Instalasi yang masih PHP 8.2 harus naik versi PHP dulu; updater memeriksa syarat PHP paket sebelum menimpa berkas.
+- Syarat PHP naik dari 8.2 ke **8.3** (`composer.json` `php: ^8.3`, `config.platform.php: 8.3.0`). Sudah teruji di PHP 8.3.36 dan 8.3.38. Instalasi yang masih PHP 8.2 harus naik versi PHP dulu (mis. lewat panel hosting, pilih PHP 8.3 untuk situsnya) sebelum memperbarui aplikasi; updater memeriksa syarat PHP paket sebelum menimpa berkas, jadi update akan ditolak dengan pesan jelas bila server masih PHP 8.2.
 - `openspout/openspout` 4.28.5 -> **4.33.2**: menutup 3 advisory OpenSpout (termasuk XLSX/ODS reader memory exhaustion) yang tambalannya mensyaratkan PHP 8.3+. Penjaga berkas spreadsheet di aplikasi tetap dipertahankan.
 - `spipu/html2pdf` 5.3.3 -> **5.4.0**: menutup advisory SSRF bypass allowlist. Pembuatan PDF tetap tidak mengizinkan host remote.
 - Ikut naik sebagai dependensi: `carbonphp/carbon-doctrine-types` 2.1.1 -> 3.2.1 dan `symfony/translation` 5.4.45 -> 6.4.51.
