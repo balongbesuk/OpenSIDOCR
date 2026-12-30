@@ -43,9 +43,7 @@ use App\Models\LogPenduduk;
 use App\Models\LogSurat;
 use App\Models\Pamong;
 use App\Models\Penduduk;
-use Spipu\Html2Pdf\Exception\ExceptionFormatter;
-use Spipu\Html2Pdf\Exception\Html2PdfException;
-use Spipu\Html2Pdf\Html2Pdf;
+use App\Services\PdfSurat;
 
 class Surat_model extends MY_Model
 {
@@ -864,10 +862,10 @@ class Surat_model extends MY_Model
             ];
         }
 
-        $alamat_kades = $kades->penduduk->alamat_wilayah ?? identitas()->alamat_kantor;
-        $buffer = str_ireplace('[nama_kades]', $kades->pamong_nama, $buffer);
-        $buffer = str_ireplace('[jabatan_kades]', $kades->pamong_jabatan, $buffer);
-        $buffer = str_ireplace('[alamat_kades]', $alamat_kades, $buffer);
+        $alamat_kades = $kades->penduduk->alamat_wilayah ?? identitas()->alamat_kantor;
+        $buffer = str_ireplace('[nama_kades]', $kades->pamong_nama, $buffer);
+        $buffer = str_ireplace('[jabatan_kades]', $kades->pamong_jabatan, $buffer);
+        $buffer = str_ireplace('[alamat_kades]', $alamat_kades, $buffer);
         $buffer = str_replace('[penandatangan]', $atas_nama, $buffer);
         $buffer = str_replace('[jabatan]', "{$jabatan}", $buffer);
         $buffer = str_replace('[nama_pamong]', $nama_pamong, $buffer);
@@ -1202,16 +1200,9 @@ class Surat_model extends MY_Model
             }
             $content = ob_get_clean();
 
-            $html2pdf = new Html2Pdf();
-            // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
-            $html2pdf->getSecurityService()->resetAllowedHosts();
-            $html2pdf->setDefaultFont('Arial');
-            $html2pdf->writeHTML($content);
-            $html2pdf->output(FCPATH . LOKASI_ARSIP . $lampiran, 'F');
-        } catch (Html2PdfException $e) {
-            $html2pdf->clean();
-            $formatter = new ExceptionFormatter($e);
-            log_message('error', $formatter->getHtmlMessage());
+            PdfSurat::output($content, FCPATH . LOKASI_ARSIP . $lampiran, 'F', ['font' => 'Arial']);
+        } catch (RuntimeException $e) {
+            log_message('error', $e->getMessage());
         }
     }
 

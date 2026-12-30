@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-31
+
+### Mesin PDF diganti mPDF, advisory TCPDF tertutup
+- `spipu/html2pdf` 5.4.0 dan `tecnickcom/tcpdf` 6.11.4 (advisory terakhir) dibuang. Mesin PDF surat/laporan/lampiran/DTKS kini **mPDF 8.4.0** (di atas 8.3.3 yang menambal CVE SVG/SSRF mPDF <= 8.3.2) lewat wrapper bersama `App\Services\PdfSurat`; QR Code kini **chillerlan/php-qrcode 6.0.1** (ECC H, quiet zone 2 modul, sisipan logo dan warna depan tetap). `composer audit`: 1 advisory -> **0 advisory**.
+- Wrapper menerjemahkan markup lama template (`<page>` per segmen dengan orientasi/format/backtop/backbottom, `<page_header>`, `<page_footer>`, `[[page_cu]]`/`[[page_nb]]`, `<col>` lebar kolom, kotak digit DTKS) sehingga template surat dan lampiran yang sudah ada tidak perlu diubah. Orientasi, ukuran kertas (termasuk F4/210x330 dan dimensi eksplisit), margin mm, font surat, dan output simpan/tampil/unduh setara perilaku lama.
+- Anti-SSRF dipertahankan: resource remote (gambar/CSS `@import`/`url()`/link/script ber-URL http/https/ftp/file dan sejenisnya) dari template atau isian surat diblokir di wrapper; gambar harus berkas lokal atau `data:image`.
+- Catatan rendering: contoh surat berkop+QR, lampiran F-1.08, landscape A3 F-1.01, dan laporan landscape menghasilkan jumlah halaman dan ukuran kertas yang sama seperti mesin lama. Formulir DTKS Regsosek tampil utuh dengan kotak digit yang benar, tetapi paginasinya lebih panjang (contoh uji 13 -> 16 halaman) karena perbedaan metrik tabel mPDF.
+- Syarat ekstensi bertambah mengikuti mPDF/chillerlan: `gd`, `dom`, `intl`, dan `zip` wajib aktif (GD memang sudah wajib untuk QR/logo sebelumnya).
+
 ## 2026-12-30
 
 ### Migrasi illuminate 11 dan Carbon 3

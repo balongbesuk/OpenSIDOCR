@@ -59,8 +59,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use OpenSpout\Writer\Common\Creator\WriterEntityFactory;
-use Spipu\Html2Pdf\Exception\Html2PdfException;
-use Spipu\Html2Pdf\Html2Pdf;
 use Throwable;
 
 defined('BASEPATH') || exit('No direct script access allowed');
@@ -504,16 +502,9 @@ class DTKSRegsosEk2022k
                 include FCPATH . config_item('views_blade') . '/admin/dtks/2/cetak.php';
                 $content = ob_get_clean();
 
-                $html2pdf = new Html2Pdf();
-                // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
-                $html2pdf->getSecurityService()->resetAllowedHosts();
-                // $html2pdf->pdf->SetDisplayMode('fullpage');
-                $html2pdf->writeHTML($content);
-
-                $html2pdf->output($path, $preview ? 'FI' : 'F');
-            } catch (Html2PdfException $e) {
-                $html2pdf->clean();
-                log_message('error', $formatter->getHtmlMessage());
+                PdfSurat::output($content, $path, $preview ? 'FI' : 'F');
+            } catch (\RuntimeException $e) {
+                log_message('error', $e->getMessage());
             }
         }
 

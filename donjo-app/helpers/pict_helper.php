@@ -1424,7 +1424,9 @@ function qrcode_generate(array $qrcode = [], $base64 = false)
 
 
 
-    $barcodeobj = new TCPDF2DBarcode($qrcode['isiqr'], 'QRCODE,H');
+    // QR code ECC level H (setara 'QRCODE,H' TCPDF lama), quiet zone 2 modul
+    // agar ukuran PNG sama seperti sebelumnya: (modul + 4) x sizeqr piksel.
+    $r = $g = $b = 0;
 
 
 
@@ -1449,8 +1451,25 @@ function qrcode_generate(array $qrcode = [], $base64 = false)
 
 
     //Hasilkan QRCode
-
-    $imgData  = $barcodeobj->getBarcodePngData($sizeqr, $sizeqr, [$r, $g, $b]);
+    $warna_qr = [$r, $g, $b];
+    $imgData  = (new \chillerlan\QRCode\QRCode(new \chillerlan\QRCode\QROptions([
+        'outputInterface'  => \chillerlan\QRCode\Output\QRGdImagePNG::class,
+        'eccLevel'         => \chillerlan\QRCode\Common\EccLevel::H,
+        'scale'            => max(1, (int) $sizeqr),
+        'quietzoneSize'    => 2,
+        'outputBase64'     => false,
+        'imageTransparent' => true,
+        'moduleValues'     => [
+            \chillerlan\QRCode\Data\QRMatrix::M_DATA_DARK       => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_FINDER_DARK     => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_FINDER_DOT      => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_ALIGNMENT_DARK  => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_TIMING_DARK     => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_FORMAT_DARK     => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_VERSION_DARK    => $warna_qr,
+            \chillerlan\QRCode\Data\QRMatrix::M_DARKMODULE      => $warna_qr,
+        ],
+    ])))->render($qrcode['isiqr']);
 
     $filename = sys_get_temp_dir() . '/qrcode_' . date('Y_m_d_H_i_s') . '_temp.png';
 
@@ -1488,7 +1507,15 @@ function qrcode_generate(array $qrcode = [], $base64 = false)
 
     //Tambah Logo
 
-    $logopath = $qrcode['logoqr']; // Logo yg tampil di tengah QRCode
+    $logopath = $qrcode['logoqr'] ?? ''; // Logo yg tampil di tengah QRCode
+
+    if (empty($logopath) || ! is_file($logopath)) {
+        if ($base64) {
+            return 'data:image/png;base64,' . base64_encode(file_get_contents($filename));
+        }
+
+        return $filename;
+    }
 
     $QR       = imagecreatefrompng($filename);
 

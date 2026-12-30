@@ -71,7 +71,7 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Laporan Cetak Resmi Standar A4**: Fitur cetak terintegrasi yang otomatis menampilkan Kop Surat Pemerintahan Desa, cakupan wilayah terpilih, membuka seluruh baris data rincian, menyembunyikan elemen web, serta menyertakan lembar tanda tangan pengesahan Kepala Desa.
 
 ### 7. Syarat PHP 8.3
-- Versi ini mensyaratkan **PHP 8.3+** (termasuk 8.4); PHP 8.2 tidak lagi didukung. OpenSpout memakai 4.33.2 dan html2pdf 5.4.0, keduanya versi tambalan keamanan yang mensyaratkan PHP 8.3+. Mitigasi di aplikasi tetap dipertahankan: berkas XLSX/ODS ber-atribut XML berlebihan ditolak sebelum dibaca, dan html2pdf tidak mengizinkan host remote apa pun.
+- Versi ini mensyaratkan **PHP 8.3+** (termasuk 8.4); PHP 8.2 tidak lagi didukung. OpenSpout memakai 4.33.2 dan mesin PDF memakai mPDF 8.4.0, keduanya versi tambalan keamanan yang mensyaratkan PHP 8.3+ (ekstensi `gd`, `dom`, `intl`, `zip` wajib aktif). Mitigasi di aplikasi tetap dipertahankan: berkas XLSX/ODS ber-atribut XML berlebihan ditolak sebelum dibaca, dan pembuatan PDF tidak mengizinkan resource remote apa pun.
 
 ### 8. Integrasi Cetak Dokumen In-App & Redesain Survei Kepuasan Layanan Mandiri
 - **Cetak In-App Terpadu**: Pratinjau dan cetak Biodata Penduduk serta Salinan Kartu Keluarga (KK) kini tampil langsung di dalam antarmuka Layanan Mandiri tanpa membuka tab baru di peramban, dilengkapi toolbar navigasi cepat dan tata letak cetak dokumen A4 presisi (`@media print`).

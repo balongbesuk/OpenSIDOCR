@@ -48,10 +48,8 @@ use App\Models\LogSurat;
 use App\Models\Pamong;
 use App\Models\Penduduk;
 use App\Models\Urls;
+use App\Services\PdfSurat;
 use Carbon\Carbon;
-use Spipu\Html2Pdf\Exception\ExceptionFormatter;
-use Spipu\Html2Pdf\Exception\Html2PdfException;
-use Spipu\Html2Pdf\Html2Pdf;
 
 defined('BASEPATH') || exit('No direct script access allowed');
 
@@ -475,35 +473,33 @@ class Surat extends Admin_Controller
 
             // convert in PDF
             try {
-                $html2pdf = new Html2Pdf($cetak['surat']['orientasi'], $cetak['surat']['ukuran'], 'en', true, 'UTF-8', $margin_cm_to_mm);
-                // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
-                $html2pdf->getSecurityService()->resetAllowedHosts();
-                $html2pdf->setTestTdInOnePage(true);
-                $html2pdf->setDefaultFont(underscore(setting('font_surat'), true, true));
-                $html2pdf->writeHTML($logo_qrcode);
+                $opsi_pdf = [
+                    'orientation' => $cetak['surat']['orientasi'],
+                    'format'      => $cetak['surat']['ukuran'],
+                    'margins'     => $margin_cm_to_mm,
+                    'font'        => setting('font_surat'),
+                ];
                 if ($preview) {
-                    $html2pdf->output(tempnam(sys_get_temp_dir(), '') . '.pdf', 'FI');
+                    PdfSurat::output($logo_qrcode, tempnam(sys_get_temp_dir(), '') . '.pdf', 'FI', $opsi_pdf);
                 } else {
-                    $html2pdf->output(FCPATH . LOKASI_ARSIP . $nama_surat, 'FI');
+                    PdfSurat::output($logo_qrcode, FCPATH . LOKASI_ARSIP . $nama_surat, 'FI', $opsi_pdf);
 
                     // Untuk surat yang sudah dicetak, simpan isian suratnya yang sudah jadi (siap di konversi)
                     $surat->isi_surat = $isi_cetak;
                     $surat->status    = LogSurat::CETAK;
                 }
-            } catch (Html2PdfException $e) {
-                $html2pdf->clean();
-                $formatter = new ExceptionFormatter($e);
-                log_message('error', trim(preg_replace('/\s\s+/', ' ', $formatter->getMessage())));
+            } catch (RuntimeException $e) {
+                log_message('error', trim(preg_replace('/\s\s+/', ' ', $e->getMessage())));
 
                 // Untuk surat yang sudah tersimpan sebagai draf, simpan isian suratnya yang belum jadi (hanya isian surat dari konversi template surat)
                 $surat->isi_surat = $isi[1];
                 $surat->status    = LogSurat::KONSEP;
 
                 return $this->output
-                    ->set_status_header(404, str_replace("\n", ' ', $formatter->getMessage()))
+                    ->set_status_header(404, str_replace("\n", ' ', $e->getMessage()))
                     ->set_content_type('application/json')
                     ->set_output(json_encode([
-                        'statusText' => $formatter->getMessage(),
+                        'statusText' => $e->getMessage(),
                     ]));
             }
 
@@ -635,18 +631,14 @@ class Surat extends Admin_Controller
 
             // convert in PDF
             try {
-                $html2pdf = new Html2Pdf($cetak['surat']['orientasi'], $cetak['surat']['ukuran'], 'en', true, 'UTF-8', $margin_cm_to_mm);
-                // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
-                $html2pdf->getSecurityService()->resetAllowedHosts();
-                $html2pdf->setTestTdInOnePage(false);
-                $html2pdf->setDefaultFont(underscore(setting('font_surat'), true, true));
-                $html2pdf->writeHTML($isi_cetak);
-                // $html2pdf->output($nama_surat, 'D');
-                $html2pdf->output(FCPATH . LOKASI_ARSIP . $nama_surat, 'FI');
-            } catch (Html2PdfException $e) {
-                $html2pdf->clean();
-                $formatter = new ExceptionFormatter($e);
-                log_message('error', $formatter->getHtmlMessage());
+                PdfSurat::output($isi_cetak, FCPATH . LOKASI_ARSIP . $nama_surat, 'FI', [
+                    'orientation' => $cetak['surat']['orientasi'],
+                    'format'      => $cetak['surat']['ukuran'],
+                    'margins'     => $margin_cm_to_mm,
+                    'font'        => setting('font_surat'),
+                ]);
+            } catch (RuntimeException $e) {
+                log_message('error', $e->getMessage());
             }
         } else {
             $log_surat = [

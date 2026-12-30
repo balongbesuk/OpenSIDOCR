@@ -96,11 +96,7 @@ use App\Models\SyaratSurat;
 
 use App\Models\User;
 
-use Spipu\Html2Pdf\Exception\ExceptionFormatter;
-
-use Spipu\Html2Pdf\Exception\Html2PdfException;
-
-use Spipu\Html2Pdf\Html2Pdf;
+use App\Services\PdfSurat;
 
 
 
@@ -1770,31 +1766,21 @@ class Surat_master extends Admin_Controller
 
         try {
 
-            $html2pdf = new Html2Pdf($this->request['orientasi'], $this->request['ukuran'], 'en', true, 'UTF-8', $margins);
-            // html2pdf 5.3.3 (PHP 8.2): jangan izinkan host remote (SSRF advisory, fix di 5.4.0/PHP 8.3+).
-            $html2pdf->getSecurityService()->resetAllowedHosts();
+            PdfSurat::output($gambar_qecode, tempnam(sys_get_temp_dir(), '') . '.pdf', 'FI', [
+                'orientation' => $this->request['orientasi'],
+                'format'      => $this->request['ukuran'],
+                'margins'     => $margins,
+                'font'        => setting('font_surat'),
+                'title'       => $this->request['nama'] . ' (Pratinjau)',
+            ]);
 
-            $html2pdf->pdf->SetTitle($this->request['nama'] . ' (Pratinjau)');
+        } catch (RuntimeException $e) {
 
-            $html2pdf->setTestTdInOnePage(false);
-
-            $html2pdf->setDefaultFont(underscore(setting('font_surat'), true, true));
-
-            $html2pdf->writeHTML($gambar_qecode);
-
-            $html2pdf->output(tempnam(sys_get_temp_dir(), '') . '.pdf', 'FI');
-
-        } catch (Html2PdfException $e) {
-
-            $html2pdf->clean();
-
-            $formatter = new ExceptionFormatter($e);
-
-            log_message('error', $formatter->getHtmlMessage());
+            log_message('error', $e->getMessage());
 
             log_message('error', 'belum redirect');
 
-            header('HTTP/1.0 404 ' . str_replace("\n", ' ', $formatter->getMessage()));
+            header('HTTP/1.0 404 ' . str_replace("\n", ' ', $e->getMessage()));
 
 
 

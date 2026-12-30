@@ -32,7 +32,8 @@ Library PHP yang digunakan:
 - https://www.responsivefilemanager.com/, pengelolaan berkas
 - https://github.com/mike42/escpos-php/, membuat dan mencetak tanda terima printer yang kompatibel
 - https://github.com/googleapis/google-api-php-client, menangani impor data dari google form
-- https://github.com/spipu/html2pdf, pengonversi HTML ke PDF yang ditulis dalam PHP
+- https://github.com/mpdf/mpdf, pengonversi HTML ke PDF yang ditulis dalam PHP
+- https://github.com/chillerlan/php-qrcode, pembuat QR Code
 - https://www.github.com/box/spout, untuk membaca dan menulis file spreadsheet (CSV, XLSX, dan ODS)
 - https://github.com/JCSama/CodeIgniter-develbar, untuk menampilkan debugging / pengoptimalan, Basis Data, Model, Pembantu, Pustaka, Tampilan, Ajax dll pada proses development.
 

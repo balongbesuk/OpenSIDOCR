@@ -35,9 +35,7 @@
  *
  */
 
-use Spipu\Html2Pdf\Exception\ExceptionFormatter;
-use Spipu\Html2Pdf\Exception\Html2PdfException;
-use Spipu\Html2Pdf\Html2Pdf;
+use App\Services\PdfSurat;
 
 /**
  * SuratExportDesa
@@ -151,23 +149,18 @@ function buat_pdf($isi, $file, $style = null, $orientation = 'P', $page_size = '
     $style     = $style ?: APPPATH . '../assets/css/report.css';
     $style_isi = "<style>\n " . file_get_contents($style) . "</style>\n" . $isi;
 
-    // Konversi ke PDF menggunakan html2pdf
+    // Konversi ke PDF menggunakan mPDF (resource remote diblokir PdfSurat)
     try {
-        $html2pdf = new Html2Pdf($orientation, $page_size);
-        // html2pdf 5.3.3 (PHP 8.2): advisory SSRF bypass allowlist baru
-        // diperbaiki di 5.4.0 (PHP 8.3+). Jangan izinkan host remote apa
-        // pun; gambar surat harus berkas lokal.
-        $html2pdf->getSecurityService()->resetAllowedHosts();
-        $html2pdf->setDefaultFont('Arial');
-        $html2pdf->writeHTML($style_isi);
-        $html2pdf->output($file . '.pdf', 'FI');
-    } catch (Html2PdfException $e) {
+        PdfSurat::output($style_isi, $file . '.pdf', 'FI', [
+            'orientation' => $orientation,
+            'format'      => $page_size,
+            'font'        => 'Arial',
+        ]);
+    } catch (RuntimeException $e) {
         file_put_contents($file . '_asli', $isi);
         echo $isi;
         echo '<br>================================================<br>';
-        $html2pdf->clean();
-        $formatter = new ExceptionFormatter($e);
-        echo $formatter->getHtmlMessage();
+        echo $e->getMessage();
     }
 }
 

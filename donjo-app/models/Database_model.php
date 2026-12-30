@@ -3168,7 +3168,7 @@ class Database_model extends MY_Model
 
     private function migrasi_17_ke_18()
     {
-        // Tambah lampiran surat dgn template html2pdf
+        // Tambah lampiran surat dgn template PDF
         if (! $this->db->field_exists('lampiran', 'log_surat')) {
             $query = 'ALTER TABLE `log_surat` ADD `lampiran` varchar(100)';
             $this->db->query($query);

@@ -18,12 +18,13 @@
 		"nesbot/carbon": "^3.0",
 		"openspout/openspout": "^4.33.2",
 		"simplehtmldom/simplehtmldom": "^2.0@RC",
-		"spipu/html2pdf": "^5.4.0",
 		"symfony/process": "^7.0",
 		"symfony/var-dumper": "^7.0",
 		"themes/esensi": "^2402",
 		"themes/natra": "^2402",
-		"voku/anti-xss": "^4.1"
+		"voku/anti-xss": "^4.1",
+		"mpdf/mpdf": "^8.4.0",
+		"chillerlan/php-qrcode": "^6.0"
 	},
 	"require-dev": {
 		"mikey179/vfsstream": "1.6.*",
