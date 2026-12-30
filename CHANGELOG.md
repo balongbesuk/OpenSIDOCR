@@ -2,6 +2,12 @@
 
 ## 2026-12-30
 
+### Migrasi illuminate 11 dan Carbon 3
+- Komponen Laravel naik dari 8.83.27 ke **illuminate 11.51.0** (`database`, `pagination`, `view`, dan komponen pendukungnya), `nesbot/carbon` 2.74.0 -> **3.17.0** (kini dependensi langsung karena dipakai di seluruh aplikasi), Symfony terkait 5.4/6.4 -> **7.4.28** (`process`, `var-dumper`, `finder`, `translation`, `clock`), serta `voku/anti-xss` 4.1.35 -> 4.2.5 dan `voku/portable-utf8`/`portable-ascii` ke lini yang kompatibel dengan illuminate/support 11. Syarat PHP tetap ^8.3.
+- Penyesuaian API yang berubah: `App\View\BladeFactory` mendaftarkan binding Blade secara manual karena `ViewServiceProvider` illuminate/view 11 membutuhkan aplikasi Laravel penuh (`terminating()`/`config->get()`); binding `db.schema`/`db.connection` ditambahkan di konfigurasi eloquent karena Capsule illuminate/database 11 tidak lagi menyediakannya untuk facade `Schema`; hasil `diffInYears()`/`diffInDays()` Carbon 3 yang berupa float bertanda di-cast dan diarahkan ulang agar usia penduduk dan sisa aktif SaaS tetap bilangan bulat yang benar; argumen `addDays()`/`addWeeks()`/`addMonths()`/`addYears()` masa berlaku surat dan `subSeconds()` di-cast ke int karena Carbon 3 menolak string.
+- `composer audit`: 5 advisory -> **1 advisory** (`tecnickcom/tcpdf` 6.11.4, tambalan hanya di TCPDF 7 yang belum didukung `spipu/html2pdf` 5.4.0; mitigasi di `SECURITY.md`). Empat advisory Carbon tertutup oleh Carbon 3.17.0.
+- Cache Blade lama (`storage/framework/views`) perlu dibersihkan sekali sesudah update agar template dikompilasi ulang oleh compiler illuminate/view 11.
+
 ### Persiapan migrasi illuminate: Blade dan DataTables tanpa pengunci versi
 - `jenssegers/blade` (mengunci illuminate/view <= 8) diganti factory Blade mandiri `App\View\BladeFactory` di atas `illuminate/view` langsung, yang kini menjadi dependensi langsung. Directive dan shared data aplikasi tidak berubah.
 - `agungsugiarto/codeigniter-datables` (mengunci illuminate <= 9) di-vendor ke `app/DataTables` dengan namespace `App\DataTables` (lisensi MIT dipertahankan, lihat `app/DataTables/LICENSE.md`), sehingga constraint paket tidak lagi mengunci versi illuminate. Helper `datatables()` dan konfigurasi engine tidak berubah bagi pemanggil.

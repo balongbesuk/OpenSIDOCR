@@ -1570,7 +1570,7 @@ class Surat_master extends Admin_Controller
 
             case 'd':
 
-                $tanggal_akhir = Carbon\Carbon::now()->addDays($this->request['masa_berlaku']);
+                $tanggal_akhir = Carbon\Carbon::now()->addDays((int) $this->request['masa_berlaku']);
 
                 break;
 
@@ -1578,7 +1578,7 @@ class Surat_master extends Admin_Controller
 
             case 'w':
 
-                $tanggal_akhir = Carbon\Carbon::now()->addWeeks($this->request['masa_berlaku']);
+                $tanggal_akhir = Carbon\Carbon::now()->addWeeks((int) $this->request['masa_berlaku']);
 
                 break;
 
@@ -1586,7 +1586,7 @@ class Surat_master extends Admin_Controller
 
             case 'M':
 
-                $tanggal_akhir = Carbon\Carbon::now()->addMonths($this->request['masa_berlaku']);
+                $tanggal_akhir = Carbon\Carbon::now()->addMonths((int) $this->request['masa_berlaku']);
 
                 break;
 
@@ -1594,7 +1594,7 @@ class Surat_master extends Admin_Controller
 
             case 'y':
 
-                $tanggal_akhir = Carbon\Carbon::now()->addYears($this->request['masa_berlaku']);
+                $tanggal_akhir = Carbon\Carbon::now()->addYears((int) $this->request['masa_berlaku']);
 
                 break;
 

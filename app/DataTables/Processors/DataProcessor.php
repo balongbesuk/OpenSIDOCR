@@ -44,6 +44,21 @@ class DataProcessor
     protected $excessColumns = [];
 
     /**
+     * @var array
+     */
+    protected $onlyColumns = [];
+
+    /**
+     * @var array
+     */
+    protected $makeHidden = [];
+
+    /**
+     * @var array
+     */
+    protected $makeVisible = [];
+
+    /**
      * @var mixed
      */
     protected $results;

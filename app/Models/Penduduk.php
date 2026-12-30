@@ -488,7 +488,8 @@ class Penduduk extends BaseModel
         $tglSekarang = Carbon::now();
         $tglLahir    = Carbon::parse($this->tanggallahir);
 
-        return $tglLahir->diffInYears($tglSekarang) . ' Tahun';
+        // Carbon 3: diffInYears() mengembalikan float, cast ke int agar usia tetap bilangan bulat.
+        return (int) $tglLahir->diffInYears($tglSekarang) . ' Tahun';
     }
 
     public function getUmurAttribute()
@@ -496,7 +497,7 @@ class Penduduk extends BaseModel
         $tglSekarang = Carbon::now();
         $tglLahir    = Carbon::parse($this->tanggallahir);
 
-        return $tglLahir->diffInYears($tglSekarang);
+        return (int) $tglLahir->diffInYears($tglSekarang);
     }
 
     public function getAlamatWilayahAttribute()

@@ -63,7 +63,8 @@ class Saas
                     $saas->tgl_mulai        = Carbon::parse($data->tgl_mulai);
                     $saas->tgl_akhir        = Carbon::parse($data->tgl_akhir);
                     $saas->status_pemesanan = $data->status_pemesanan;
-                    $saas->sisa_aktif       = $saas->tgl_akhir->diffInDays(Carbon::now()) + 1;
+                    // Carbon 3: diffInDays() bertanda dan float; hitung dari sekarang ke tgl_akhir.
+                    $saas->sisa_aktif       = (int) Carbon::now()->diffInDays($saas->tgl_akhir) + 1;
 
                     return $saas;
                 })

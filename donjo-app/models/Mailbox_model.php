@@ -95,7 +95,7 @@ class Mailbox_model extends MY_Model
     {
         return Komentar::where('email', $nik)
             ->where('tipe', $tipe)
-            ->where('tgl_upload', '>', Carbon::now()->subSeconds(config_item('rentang_kirim_pesan')))
+            ->where('tgl_upload', '>', Carbon::now()->subSeconds((int) config_item('rentang_kirim_pesan')))
             ->exists();
     }
 
