@@ -64,6 +64,12 @@ examples/
 
 vendor/libreoffice/*
 vendor/mikey179/*
+
+# Font biner mPDF tidak didistribusikan (88 MB); PdfSurat memakai font
+# inti helvetica/times/courier, folder ttfonts tidak diperlukan deploy
+vendor/mpdf/mpdf/ttfonts/*.ttf
+vendor/mpdf/mpdf/ttfonts/*.otf
+vendor/mpdf/mpdf/ttfonts/*.ttc
 .vscode/*
 /node_modules
 

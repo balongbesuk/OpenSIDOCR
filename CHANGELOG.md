@@ -2,6 +2,10 @@
 
 ## 2026-12-31
 
+### Font inti mPDF tanpa ttfonts, DTKS lebih ringkas
+- `App\Services\PdfSurat` kini menegaskan mode font inti mPDF (`utf-8-c`, `fontDir` kosong, tanpa font substitusi cadangan): surat/laporan/DTKS hanya memakai font inti helvetica/times/courier yang metriknya bawaan mPDF. Folder `vendor/mpdf/mpdf/ttfonts` (88 MB font biner) tidak diperlukan dan tidak didistribusikan (diabaikan `.gitignore`), sehingga repositori tetap lengkap untuk deploy/updater tanpa berkas biner font. Teruji render surat dan tabel DTKS dengan folder ttfonts disingkirkan.
+- Formulir DTKS Regsosek lebih ringkas: padding vertikal sel tabel cetak DTKS dirapatkan (5px -> 2px) karena metrik tabel mPDF menghitung padding penuh; isi formulir tidak berubah, paginasi kembali mendekati mesin lama.
+
 ### Mesin PDF diganti mPDF, advisory TCPDF tertutup
 - `spipu/html2pdf` 5.4.0 dan `tecnickcom/tcpdf` 6.11.4 (advisory terakhir) dibuang. Mesin PDF surat/laporan/lampiran/DTKS kini **mPDF 8.4.0** (di atas 8.3.3 yang menambal CVE SVG/SSRF mPDF <= 8.3.2) lewat wrapper bersama `App\Services\PdfSurat`; QR Code kini **chillerlan/php-qrcode 6.0.1** (ECC H, quiet zone 2 modul, sisipan logo dan warna depan tetap). `composer audit`: 1 advisory -> **0 advisory**.
 - Wrapper menerjemahkan markup lama template (`<page>` per segmen dengan orientasi/format/backtop/backbottom, `<page_header>`, `<page_footer>`, `[[page_cu]]`/`[[page_nb]]`, `<col>` lebar kolom, kotak digit DTKS) sehingga template surat dan lampiran yang sudah ada tidak perlu diubah. Orientasi, ukuran kertas (termasuk F4/210x330 dan dimensi eksplisit), margin mm, font surat, dan output simpan/tampil/unduh setara perilaku lama.

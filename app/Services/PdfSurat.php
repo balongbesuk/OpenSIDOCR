@@ -96,7 +96,15 @@ class PdfSurat
 
                 if ($mpdf === null) {
                     $mpdf = new Mpdf([
-                        'mode'              => 'utf-8',
+                        // Font inti saja (helvetica/times/courier, metrik
+                        // AFM bawaan mPDF): folder ttfonts mPDF (88 MB
+                        // font biner) tidak diperlukan dan tidak ikut
+                        // didistribusikan, jadi repo tetap lengkap untuk
+                        // deploy/updater tanpa berkas biner font.
+                        'mode'              => 'utf-8-c',
+                        'fontDir'           => [],
+                        'backupSubsFont'    => [],
+                        'backupSIPFont'     => '',
                         'format'            => $page['sheet-size'],
                         'orientation'       => $page['orientation'],
                         'margin_left'       => $page['margin-left'],

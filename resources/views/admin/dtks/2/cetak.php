@@ -145,14 +145,17 @@
 
     td {
         border: solid #000000 1px;
-        padding: 5px;
+        /* Padding vertikal rapat: metrik tabel mPDF menghitung padding
+           penuh, padding 5px lama (era html2pdf) membengkakkan formulir
+           dari 13 menjadi 16 halaman. */
+        padding: 2px 5px;
     }
 
     th {
         background: rgb(226, 226, 226);
         border: solid #000000;
         font-weight: 600;
-        padding: 5px;
+        padding: 2px 5px;
     }
 
     table table {
