@@ -22,17 +22,17 @@ use Symfony\Component\Process\Exception\RuntimeException;
  */
 class InputStream implements \IteratorAggregate
 {
-    /** @var callable|null */
-    private $onEmpty = null;
-    private $input = [];
-    private $open = true;
+    private ?\Closure $onEmpty = null;
+    private array $input = [];
+    private bool $open = true;
+    private bool $read = false;
 
     /**
      * Sets a callback that is called when the write buffer becomes empty.
      */
-    public function onEmpty(?callable $onEmpty = null)
+    public function onEmpty(?callable $onEmpty = null): void
     {
-        $this->onEmpty = $onEmpty;
+        $this->onEmpty = null !== $onEmpty ? $onEmpty(...) : null;
     }
 
     /**
@@ -41,13 +41,13 @@ class InputStream implements \IteratorAggregate
      * @param resource|string|int|float|bool|\Traversable|null $input The input to append as scalar,
      *                                                                stream resource or \Traversable
      */
-    public function write($input)
+    public function write(mixed $input): void
     {
         if (null === $input) {
             return;
         }
         if ($this->isClosed()) {
-            throw new RuntimeException(sprintf('"%s" is closed.', static::class));
+            throw new RuntimeException(\sprintf('"%s" is closed.', static::class));
         }
         $this->input[] = ProcessUtils::validateInput(__METHOD__, $input);
     }
@@ -55,7 +55,7 @@ class InputStream implements \IteratorAggregate
     /**
      * Closes the write buffer.
      */
-    public function close()
+    public function close(): void
     {
         $this->open = false;
     }
@@ -63,18 +63,16 @@ class InputStream implements \IteratorAggregate
     /**
      * Tells whether the write buffer is closed or not.
      */
-    public function isClosed()
+    public function isClosed(): bool
     {
         return !$this->open;
     }
 
-    /**
-     * @return \Traversable<int, string>
-     */
-    #[\ReturnTypeWillChange]
-    public function getIterator()
+    public function getIterator(): \Traversable
     {
-        $this->open = true;
+        // a stream that was already read is reopened, so that it can feed another process
+        $this->open = $this->open || $this->read;
+        $this->read = true;
 
         while ($this->open || $this->input) {
             if (!$this->input) {
@@ -84,7 +82,15 @@ class InputStream implements \IteratorAggregate
             $current = array_shift($this->input);
 
             if ($current instanceof \Iterator) {
-                yield from $current;
+                // Check for emptiness in a wrapping generator, because foreach would rewind generators and yield from doesn't
+                $current = (static fn () => yield from $current)();
+
+                if ($current->valid()) {
+                    yield from $current;
+                } elseif ($this->open && !$this->input) {
+                    // Give control back to the caller so that onEmpty isn't called again in a busy loop
+                    yield '';
+                }
             } else {
                 yield $current;
             }

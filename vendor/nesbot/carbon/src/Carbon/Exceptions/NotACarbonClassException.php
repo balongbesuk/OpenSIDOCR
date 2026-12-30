@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * This file is part of the Carbon package.
  *
@@ -38,30 +40,33 @@ class NotACarbonClassException extends BaseInvalidArgumentException implements I
     {
         $this->className = $className;
 
-        parent::__construct(\sprintf('Given class does not implement %s: %s', CarbonInterface::class, $className), $code, $previous);
+        parent::__construct(
+            \sprintf(
+                'Given class does not implement %s: %s',
+                CarbonInterface::class,
+                $className,
+            )."\nBehavior can be unpredictable and unsecure ".
+            "(in particular if you are unserializing data from a source you can't fully trust)\n".
+            "But if you're sure you want to allow it use \$result = ".
+            'NotACarbonClassException::allow(static fn () => ...)',
+            $code,
+            $previous,
+        );
     }
 
-    /**
-     * Throw if the given value is not the name of a class implementing CarbonInterface,
-     * unless the detection is disabled.
-     *
-     * @param mixed $className
-     *
-     * @throws self
-     */
-    public static function expectCarbonInterface($className): void
+    public static function expectCarbonInterface(mixed $className): void
     {
-        if (!self::$detectionEnabled || (\is_string($className) && is_a($className, CarbonInterface::class, true))) {
+        if (!self::$detectionEnabled) {
             return;
         }
 
-        $exception = new self(\is_string($className) ? $className : \gettype($className));
-        $exception->message .= "\nBehavior can be unpredictable and unsecure ".
-            "(in particular if you are unserializing data from a source you can't fully trust)\n".
-            "But if you're sure you want to allow it use \$result = ".
-            'NotACarbonClassException::allow(static function () use ($data) { return unserialize($data); })';
+        if (!\is_string($className)) {
+            throw new self(\gettype($className));
+        }
 
-        throw $exception;
+        if (!is_a($className, CarbonInterface::class, true)) {
+            throw new self($className);
+        }
     }
 
     /**

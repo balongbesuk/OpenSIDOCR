@@ -109,18 +109,19 @@ class MoFileLoader extends FileLoader
             $ids = ['singular' => $singularId, 'plural' => $pluralId];
             $item = compact('ids', 'translated');
 
-            if (!empty($item['ids']['singular'])) {
+            if (isset($item['ids']['singular'][0])) {
                 $id = $item['ids']['singular'];
                 if (isset($item['ids']['plural'])) {
-                    $id .= '|'.$item['ids']['plural'];
+                    $id = str_replace('|', '||', $id).'|'.str_replace('|', '||', $item['ids']['plural']);
+                    $item['translated'] = str_replace('|', '||', $item['translated']);
                 }
-                $messages[$id] = stripcslashes(implode('|', (array) $item['translated']));
+                $messages[$id] = implode('|', (array) $item['translated']);
             }
         }
 
         fclose($stream);
 
-        return array_filter($messages);
+        return array_filter($messages, 'strlen');
     }
 
     /**
