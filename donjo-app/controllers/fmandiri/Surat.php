@@ -427,6 +427,10 @@ class Surat extends Mandiri_Controller
 
     public function cetak_no_antrian(string $no_antrian)
     {
+        if (empty($this->cek_anjungan['printer_ip'])) {
+            redirect($_SERVER['HTTP_REFERER'] ?? 'layanan-mandiri');
+        }
+
         $printer = null;
         try {
             $connector = new NetworkPrintConnector($this->cek_anjungan['printer_ip'], $this->cek_anjungan['printer_port'], 5);

@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+### Upgrade escpos-php 5.0 dan pembersihan vendor basi
+- `mike42/escpos-php` 3.0 -> **5.0** dan `mike42/gfx-php` 0.6 -> **1.0** (syarat PHP 8.2+, sesuai syarat aplikasi PHP 8.3). API cetak nomor antrean anjungan (`NetworkPrintConnector`, `Printer`) tidak berubah.
+- Fix: cetak nomor antrean tidak lagi error 500 bila anjungan/printer belum dikonfigurasi (`cek_anjungan` kosong); pengguna dikembalikan ke halaman sebelumnya.
+- 130 berkas vendor basi sisa update paket sebelumnya dihapus dari repositori agar isi vendor sinkron dengan `composer.lock`.
+
 ### Mitigasi advisory Carbon dan TCPDF yang diterima sementara
 - Keputusan: 5 advisory tersisa (`nesbot/carbon` 2.74.0 x4, `tecnickcom/tcpdf` 6.11.4 x1) diterima sementara, dicatat di `SECURITY.md`. Tambalannya mensyaratkan Carbon 3 (berarti migrasi illuminate 8 ke 11) dan TCPDF 7 (berarti ganti mesin PDF surat), keduanya pekerjaan mayor tersendiri.
 - Mitigasi: semua pembuatan PDF menegaskan allowlist host remote kosong (gambar surat harus berkas lokal, URL input pengguna tidak dimuat server); `unserialize()` berkas cache memakai `allowed_classes => false` sehingga objek tidak dibangun dari data berkas.
