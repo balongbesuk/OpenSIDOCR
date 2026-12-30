@@ -1381,7 +1381,7 @@ function idm($kode_desa, $tahun)
     // periksa apakah ada file idm dalam bentuk .json dan periksa ketika cache sudah kadaluarsa
     if (file_exists(DESAPATH . "/cache/{$cache}")) {
         // perbaharui cache yg sudah kadaluarsa
-        $data = unserialize(file_get_contents(DESAPATH . "cache/{$cache}"));
+        $data = unserialize(file_get_contents(DESAPATH . "cache/{$cache}"), ['allowed_classes' => false]);
         $ci->cache->save($cache, $data['data'], YEAR); // ubah ke satu tahun
     }
 
@@ -1430,7 +1430,7 @@ function sdgs()
     // periksa apakah ada file sgds dalam bentuk .json dan periksa ketika cache sudah kadaluarsa
     if (file_exists(DESAPATH . "/cache/{$cache}")) {
         // perbaharui cache yg sudah kadaluarsa
-        $data = unserialize(file_get_contents(DESAPATH . "cache/{$cache}"));
+        $data = unserialize(file_get_contents(DESAPATH . "cache/{$cache}"), ['allowed_classes' => false]);
         $ci->cache->save($cache, $data['data'], YEAR); // ubah ke satu tahun
     }
 

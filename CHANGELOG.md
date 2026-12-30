@@ -2,6 +2,10 @@
 
 ## 2026-12-30
 
+### Mitigasi advisory Carbon dan TCPDF yang diterima sementara
+- Keputusan: 5 advisory tersisa (`nesbot/carbon` 2.74.0 x4, `tecnickcom/tcpdf` 6.11.4 x1) diterima sementara, dicatat di `SECURITY.md`. Tambalannya mensyaratkan Carbon 3 (berarti migrasi illuminate 8 ke 11) dan TCPDF 7 (berarti ganti mesin PDF surat), keduanya pekerjaan mayor tersendiri.
+- Mitigasi: semua pembuatan PDF menegaskan allowlist host remote kosong (gambar surat harus berkas lokal, URL input pengguna tidak dimuat server); `unserialize()` berkas cache memakai `allowed_classes => false` sehingga objek tidak dibangun dari data berkas.
+
 ### Updater bertahap, kunci proses, dan log persisten
 - Fix: pembaruan aplikasi tidak lagi satu request panjang (unduh zip repo penuh + ekstrak + backup + salin + migrasi sekaligus) yang diputus proxy/CDN sekitar 100 detik (mis. Cloudflare 524) sehingga update gagal di tengah tanpa catatan. Kini modal memanggil tahap pendek berurutan — unduh (bisa dilanjutkan), ekstrak, backup kode per bagian, backup database, salin per kelompok berkas, sinkronisasi, migrasi — masing-masing di bawah ~40 detik, dengan persen kemajuan dan baris log tampil di modal.
 - State proses tersimpan di `desa/upload/backup-updater/update-state.json`; koneksi terputus di tengah tidak mengulang dari nol, tekan Perbarui lagi untuk melanjutkannya. Token proses + kunci berkas menolak klik ganda dan tab/sesi lain selama pembaruan berjalan (proses macet bisa diambil alih sesudah 15 menit).
