@@ -15,32 +15,21 @@ namespace Carbon\Traits;
 
 trait TogglableDetection
 {
-    /**
-     * @var bool
-     */
-    private static $detectionEnabled = true;
+    private static bool $detectionEnabled = true;
 
     public static function isDetectionEnabled(): bool
     {
         return self::$detectionEnabled;
     }
 
-    /**
-     * Run the given action with the detection disabled.
-     *
-     * @param callable $action
-     *
-     * @return mixed
-     */
-    public static function allow(callable $action)
+    public static function allow(callable $action): mixed
     {
-        $previous = self::$detectionEnabled;
         self::$detectionEnabled = false;
 
         try {
             return $action();
         } finally {
-            self::$detectionEnabled = $previous;
+            self::$detectionEnabled = true;
         }
     }
 }
