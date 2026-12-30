@@ -1,0 +1,7 @@
+name: "OpenSIDOCR CodeQL config"
+# TinyMCE adalah library pihak ketiga (minified); temuan di dalamnya
+# ditangani lewat pembaruan versi library, bukan patch lokal.
+paths-ignore:
+  - 'assets/js/tinymce-651'
+  - 'vendor/tinymce'
+  - 'app/Libraries/TinyMCE'

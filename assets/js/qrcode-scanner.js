@@ -20,12 +20,29 @@ docReady(function () {
 		if (qrCodeMessage !== lastResult) {
 			++countResults;
 			lastResult = qrCodeMessage;
-			resultContainer.innerHTML += `<div><strong>${qrCodeMessage}<strong></div>`;
+			// Hasil scan adalah data tak tepercaya: tampilkan sebagai teks,
+			// jangan pernah lewat innerHTML (QR jahat bisa menyisipkan HTML/script).
+			var resultDiv = document.createElement('div');
+			var resultStrong = document.createElement('strong');
+			resultStrong.textContent = qrCodeMessage;
+			resultDiv.appendChild(resultStrong);
+			resultContainer.appendChild(resultDiv);
 			var url_exp = /https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)?/gi;
 			var regex_url = new RegExp(url_exp);
-			url_matches = qrCodeMessage.match(regex_url);
+			var url_matches = qrCodeMessage.match(regex_url);
 			if (url_matches) {
-				resultContainer.innerHTML += `<p><a href="${url_matches[0]}" class="btn btn-social btn-flat btn-info btn-sm" target="_blank"><i class="fa fa-globe"></i>&nbsp;Kunjungi Website</a></p>`;
+				var linkP = document.createElement('p');
+				var link = document.createElement('a');
+				link.href = url_matches[0];
+				link.className = 'btn btn-social btn-flat btn-info btn-sm';
+				link.target = '_blank';
+				link.rel = 'noopener noreferrer';
+				var icon = document.createElement('i');
+				icon.className = 'fa fa-globe';
+				link.appendChild(icon);
+				link.appendChild(document.createTextNode(' Kunjungi Website'));
+				linkP.appendChild(link);
+				resultContainer.appendChild(linkP);
 			}
 		}
 

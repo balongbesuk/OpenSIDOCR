@@ -2,6 +2,10 @@
 
 ## 2026-12-30
 
+### XSS hasil scan QR dan pengecualian TinyMCE dari CodeQL
+- Fix keamanan: hasil scan QR Code kini ditampilkan sebagai teks (`textContent`), bukan `innerHTML`. Sebelumnya QR berisi HTML/script jahat bisa menjalankan script di halaman admin yang memindainya. Tautan "Kunjungi Website" kini dibuat sebagai elemen DOM dengan `rel="noopener noreferrer"`.
+- Folder library TinyMCE pihak ketiga (`assets/js/tinymce-651`, `vendor/tinymce`, `app/Libraries/TinyMCE`) dikecualikan dari pemindaian CodeQL (`.github/codeql/codeql-config.yml`) dan ditandai `linguist-generated`; temuan di library ditangani lewat pembaruan versi library, bukan patch file minified.
+
 ### Upgrade escpos-php 5.0 dan pembersihan vendor basi
 - `mike42/escpos-php` 3.0 -> **5.0** dan `mike42/gfx-php` 0.6 -> **1.0** (syarat PHP 8.2+, sesuai syarat aplikasi PHP 8.3). API cetak nomor antrean anjungan (`NetworkPrintConnector`, `Printer`) tidak berubah.
 - Fix: cetak nomor antrean tidak lagi error 500 bila anjungan/printer belum dikonfigurasi (`cek_anjungan` kosong); pengguna dikembalikan ke halaman sebelumnya.

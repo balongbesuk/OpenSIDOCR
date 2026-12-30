@@ -29,3 +29,6 @@
 *.cache            export-ignore
 *.log.php          export-ignore
 .php-cs-fixer.php  export-ignore
+assets/js/tinymce-651/** linguist-generated=true
+vendor/tinymce/** linguist-generated=true
+app/Libraries/TinyMCE/** linguist-generated=true
