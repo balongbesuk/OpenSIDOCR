@@ -843,69 +843,101 @@
             });
 
             function jalankanPembaruan() {
+                var token = null;
+                var percobaanUlang = 0;
+                var barisLog = [];
+
+                function tampilKemajuan(pesan, persen) {
+                    if (typeof Swal === 'undefined') return;
+                    var logHtml = barisLog.slice(-6).map(function(b) {
+                        return b.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+                    }).join('<br>');
+                    Swal.update({
+                        title: 'Sedang Memperbarui Aplikasi... ' + (persen || 0) + '%',
+                        html: '<div class="progress" style="margin:15px 0;"><div class="progress-bar progress-bar-success" style="width:' + (persen || 0) + '%"></div></div>'
+                            + (pesan || 'Memproses...')
+                            + (logHtml ? '<br><br><small class="text-muted" style="display:block;text-align:left;">' + logHtml + '</small>' : '')
+                            + '<br><b>Mohon tidak menutup halaman ini.</b>'
+                    });
+                }
+
                 if (typeof Swal !== 'undefined') {
                     Swal.fire({
-                        title: 'Sedang Memperbarui Aplikasi...',
-                        html: '<div style="margin: 15px 0;"><i class="fa fa-cog fa-spin fa-3x text-green"></i></div>Mengunduh paket pembaruan dari GitHub, mengekstrak berkas, dan memigrasi database.<br><br><b>Mohon tidak menutup atau menyegarkan halaman ini.</b>',
+                        title: 'Sedang Memperbarui Aplikasi... 0%',
+                        html: 'Memulai proses pembaruan bertahap...',
                         allowOutsideClick: false,
                         allowEscapeKey: false,
                         showConfirmButton: false
                     });
                 }
 
-                var postData = {};
-                postData[csrfName] = getCsrfHash();
+                function satuPotongan() {
+                    var postData = {};
+                    postData[csrfName] = getCsrfHash();
+                    if (token) postData.token = token;
 
-                $.ajax({
-                    url: updateUrlProses,
-                    type: 'POST',
-                    data: postData,
-                    dataType: 'json',
-                    timeout: 600000,
-                    success: function(resp) {
-                        if (resp && resp.status) {
-                            if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    title: 'Pembaruan Berhasil!',
-                                    text: resp.message || 'Aplikasi berhasil diperbarui ke commit terbaru GitHub.',
-                                    icon: 'success',
-                                    confirmButtonText: 'Muat Ulang Halaman'
-                                }).then(function() {
+                    $.ajax({
+                        url: updateUrlProses,
+                        type: 'POST',
+                        data: postData,
+                        dataType: 'json',
+                        timeout: 90000,
+                        success: function(resp) {
+                            percobaanUlang = 0;
+                            if (resp && resp.token) token = resp.token;
+                            if (resp && resp.log) barisLog = barisLog.concat(resp.log);
+                            if (resp && resp.selesai && resp.status) {
+                                if (typeof Swal !== 'undefined') {
+                                    Swal.fire({
+                                        title: 'Pembaruan Berhasil!',
+                                        text: resp.message || 'Aplikasi berhasil diperbarui ke commit terbaru GitHub.',
+                                        icon: 'success',
+                                        confirmButtonText: 'Muat Ulang Halaman'
+                                    }).then(function() { location.reload(); });
+                                } else {
+                                    alert(resp.message || 'Pembaruan berhasil!');
                                     location.reload();
-                                });
+                                }
+                            } else if (resp && resp.selesai) {
+                                var msg = (resp && resp.message) ? resp.message : 'Terjadi kesalahan saat menerapkan pembaruan.';
+                                if (typeof Swal !== 'undefined') {
+                                    Swal.fire({ title: 'Pembaruan Gagal', text: msg, icon: 'error' });
+                                } else {
+                                    alert(msg);
+                                }
+                            } else if (resp && resp.sibuk && !token) {
+                                if (typeof Swal !== 'undefined') {
+                                    Swal.fire({ title: 'Pembaruan Sedang Berjalan', text: resp.message, icon: 'info' });
+                                } else {
+                                    alert(resp.message);
+                                }
                             } else {
-                                alert(resp.message || 'Pembaruan berhasil!');
-                                location.reload();
+                                tampilKemajuan(resp ? resp.message : '', resp ? resp.persen : 0);
+                                satuPotongan();
                             }
-                        } else {
-                            var msg = (resp && resp.message) ? resp.message : 'Terjadi kesalahan saat menerapkan pembaruan.';
+                        },
+                        error: function(xhr) {
+                            // Koneksi terputus di tengah potongan: state tersimpan
+                            // di server, ulangi panggilan untuk melanjutkannya.
+                            percobaanUlang++;
+                            if (percobaanUlang <= 5) {
+                                tampilKemajuan('Koneksi terputus, mencoba melanjutkan (' + percobaanUlang + '/5)...', null);
+                                setTimeout(satuPotongan, 3000);
+                                return;
+                            }
+                            var errMsg = (xhr.responseJSON && xhr.responseJSON.message)
+                                ? xhr.responseJSON.message
+                                : 'Koneksi terputus berulang kali. Proses tersimpan di server; tekan Perbarui lagi untuk melanjutkannya.';
                             if (typeof Swal !== 'undefined') {
-                                Swal.fire({
-                                    title: 'Pembaruan Gagal',
-                                    text: msg,
-                                    icon: 'error'
-                                });
+                                Swal.fire({ title: 'Pembaruan Terputus', text: errMsg, icon: 'error' });
                             } else {
-                                alert(msg);
+                                alert(errMsg);
                             }
                         }
-                    },
-                    error: function(xhr) {
-                        var errMsg = 'Terjadi kesalahan pada server atau waktu proses habis.';
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            errMsg = xhr.responseJSON.message;
-                        }
-                        if (typeof Swal !== 'undefined') {
-                            Swal.fire({
-                                title: 'Pembaruan Gagal',
-                                text: errMsg,
-                                icon: 'error'
-                            });
-                        } else {
-                            alert(errMsg);
-                        }
-                    }
-                });
+                    });
+                }
+
+                satuPotongan();
             }
         });
     }

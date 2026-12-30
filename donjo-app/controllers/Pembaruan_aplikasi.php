@@ -50,7 +50,10 @@ class Pembaruan_aplikasi extends MY_Controller
         }
 
         try {
-            $result = GitHubUpdater::updateNow();
+            // Bertahap: satu panggilan = satu potong pekerjaan pendek.
+            // Token proses menolak klik ganda dari tab/sesi lain.
+            $token  = $this->input->post('token');
+            $result = GitHubUpdater::prosesTahap(is_string($token) && $token !== '' ? $token : null);
 
             return json($result);
         } catch (\Throwable $e) {

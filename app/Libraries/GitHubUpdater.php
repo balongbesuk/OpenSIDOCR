@@ -320,95 +320,587 @@ class GitHubUpdater
      */
     public static function updateNow(): array
     {
-        @set_time_limit(900);
-        @ini_set('memory_limit', '512M');
+        // Kompatibilitas pemanggil lama: jalankan potongan bertahap sampai
+        // selesai dalam proses ini. Modal admin memakai prosesTahap()
+        // langsung agar tidak ada request panjang.
+        $log = [];
+        $token = null;
+        do {
+            $hasil = self::prosesTahap($token);
+            $token = $hasil['token'] ?? $token;
+            $log = array_merge($log, $hasil['log'] ?? []);
+            if (! empty($hasil['sibuk'])) {
+                return ['status' => false, 'method' => 'zip', 'message' => $hasil['message'], 'log' => $log];
+            }
+        } while (empty($hasil['selesai']));
 
-        $log = ['Memulai proses pembaruan aplikasi...'];
-        $tempDir = null;
-        $backupKode = null;
-        $backupDb = null;
-        $sudahMenimpa = false;
-        $tahapMigrasi = false;
+        return ['status' => (bool) $hasil['status'], 'method' => 'zip',
+            'message' => $hasil['message'], 'log' => $log];
+    }
+
+    /**
+     * Update bertahap: tiap panggilan menjalankan satu potong pekerjaan
+     * (anggaran waktu ~40 detik) lalu menyimpan state, sehingga tidak ada
+     * request panjang yang diputus proxy/CDN (mis. Cloudflare 524 ~100 dtk).
+     * Modal memanggil berurutan dengan token proses; klik ganda/tab lain
+     * tanpa token ditolak, dan proses yang terputus bisa dilanjutkan.
+     */
+    public static function prosesTahap(?string $token = null): array
+    {
+        @set_time_limit(120);
+        @ini_set('memory_limit', '512M');
+        $mulai = microtime(true);
+        $logBaru = [];
+
+        $kunci = self::ambilKunci();
+        if ($kunci === null) {
+            return ['status' => false, 'sibuk' => true, 'selesai' => false,
+                'message' => 'Proses pembaruan lain sedang berjalan; tunggu sebentar lalu coba lagi.', 'log' => []];
+        }
 
         try {
-            self::preflight($log);
+            $state = self::bacaState();
+            $aktif = $state && ($state['status'] ?? '') === 'berjalan'
+                && (time() - (int) ($state['heartbeat'] ?? 0)) < 900;
 
-            $remote = self::getRemoteCommit(true);
-            $log[]  = 'Paket tujuan: commit ' . $remote['short_sha'] . ' (' . trim((string) ($remote['message'] ?? '')) . ')';
-
-            $tempDir = FCPATH . 'desa/upload/cache/updater_' . bin2hex(random_bytes(8)) . '/';
-            if (! @mkdir($tempDir, 0755, true)) {
-                throw new Exception('Gagal membuat folder sementara updater.');
+            if (! $aktif) {
+                $state = self::mulaiProses($logBaru);
+            } elseif (empty($token) || ! hash_equals((string) $state['token'], (string) $token)) {
+                return ['status' => false, 'sibuk' => true, 'selesai' => false,
+                    'message' => 'Pembaruan sedang berjalan di tab/sesi lain. Tunggu sampai selesai, atau tunggu 15 menit untuk mengambil alih proses yang macet.',
+                    'log' => [], 'tahap' => $state['tahap'] ?? null];
             }
-            $sourceDir = self::unduhDanEkstrak($remote['commit'], $tempDir, $log);
 
-            // Cek syarat PHP paket baru SEBELUM menimpa apa pun.
-            $syarat = self::syaratPhpDariPaket($sourceDir);
+            self::jalankanPotongan($state, $logBaru, $mulai);
+            $state['heartbeat'] = time();
+            self::tulisState($state);
+            self::catatLog($logBaru);
+
+            $selesai = in_array($state['status'], ['selesai', 'gagal'], true);
+
+            return [
+                'status'  => $state['status'] !== 'gagal',
+                'selesai' => $selesai,
+                'token'   => $state['token'],
+                'tahap'   => $state['tahap'],
+                'persen'  => self::persenKemajuan($state),
+                'message' => $state['pesan'] ?? '',
+                'log'     => $logBaru,
+            ];
+        } catch (Throwable $e) {
+            $logBaru[] = 'GAGAL: ' . $e->getMessage();
+            self::catatLog($logBaru);
+            $state = self::bacaState() ?? ['token' => $token ?? '', 'tahap' => 'gagal'];
+            // Kegagalan sesudah menimpa berkas: rollback bertahap juga.
+            if (! empty($state['sudah_menimpa']) && ! empty($state['backup_kode_parts'])) {
+                $state['status'] = 'berjalan';
+                $state['tahap'] = 'rollback_kode';
+                $state['indeks'] = 0;
+                $state['pesan'] = 'Pembaruan gagal: ' . $e->getMessage() . ' Rollback otomatis berjalan...';
+                $state['heartbeat'] = time();
+                self::tulisState($state);
+
+                return ['status' => false, 'selesai' => false, 'token' => $state['token'],
+                    'tahap' => 'rollback_kode', 'persen' => self::persenKemajuan($state),
+                    'message' => $state['pesan'], 'log' => $logBaru];
+            }
+            $state['status'] = 'gagal';
+            $state['pesan'] = $e->getMessage();
+            $state['heartbeat'] = time();
+            if (! empty($state['temp_dir'])) {
+                self::removeDir($state['temp_dir']);
+            }
+            self::tulisState($state);
+
+            return ['status' => false, 'selesai' => true, 'token' => $state['token'] ?? '',
+                'tahap' => 'gagal', 'persen' => 100, 'message' => $e->getMessage(), 'log' => $logBaru];
+        } finally {
+            self::lepasKunci($kunci);
+        }
+    }
+
+    protected static function mulaiProses(array &$log): array
+    {
+        self::preflight($log);
+        $remote = self::getRemoteCommit(true);
+        $log[] = 'Memulai pembaruan bertahap ke commit ' . $remote['short_sha']
+            . ' (' . trim((string) ($remote['message'] ?? '')) . ')';
+        $tempDir = FCPATH . 'desa/upload/cache/updater_' . bin2hex(random_bytes(8)) . '/';
+        if (! @mkdir($tempDir, 0755, true)) {
+            throw new Exception('Gagal membuat folder sementara updater.');
+        }
+        $state = [
+            'token' => bin2hex(random_bytes(16)),
+            'status' => 'berjalan',
+            'tahap' => 'unduh',
+            'indeks' => 0,
+            'remote' => $remote,
+            'temp_dir' => $tempDir,
+            'source_dir' => null,
+            'ukuran_zip' => self::ukuranPaketRemote($remote['commit']),
+            'backup_kode_parts' => [],
+            'backup_db' => null,
+            'sudah_menimpa' => false,
+            'tahap_migrasi' => false,
+            'pesan' => 'Mengunduh paket pembaruan...',
+            'heartbeat' => time(),
+            'mulai' => date('Y-m-d H:i:s'),
+        ];
+        self::tulisState($state);
+
+        return $state;
+    }
+
+    protected static function jalankanPotongan(array &$state, array &$log, float $mulai): void
+    {
+        $anggaran = 40; // detik per request, jauh di bawah batas proxy ~100 dtk
+        switch ($state['tahap']) {
+            case 'unduh':
+                self::potonganUnduh($state, $log, $mulai, $anggaran);
+                break;
+            case 'ekstrak':
+                self::potonganEkstrak($state, $log, $mulai, $anggaran);
+                break;
+            case 'backup_kode':
+                self::potonganBackupKode($state, $log, $mulai, $anggaran);
+                break;
+            case 'backup_db':
+                $state['backup_db'] = self::backupDatabase($log);
+                $state['tahap'] = 'salin';
+                $state['indeks'] = 0;
+                $state['pesan'] = 'Menyalin berkas baru...';
+                break;
+            case 'salin':
+                self::potonganSalin($state, $log, $mulai, $anggaran);
+                break;
+            case 'sinkron':
+                $terhapus = self::hapusBerkasLama($state['source_dir'], $log);
+                $log[] = "Sinkronisasi: {$terhapus} berkas lama dihapus.";
+                $state['tahap'] = 'migrasi';
+                $state['pesan'] = 'Memigrasi database...';
+                break;
+            case 'migrasi':
+                $state['tahap_migrasi'] = true;
+                self::jalankanMigrasi($log);
+                @file_put_contents(self::getVersionFilePath(), json_encode($state['remote'], JSON_PRETTY_PRINT));
+                self::clearAppCache();
+                self::removeDir($state['temp_dir']);
+                $state['status'] = 'selesai';
+                $state['tahap'] = 'selesai';
+                $state['pesan'] = 'Aplikasi berhasil diperbarui ke commit ' . $state['remote']['short_sha'] . '.';
+                $log[] = 'Pembaruan selesai sepenuhnya!';
+                break;
+            case 'rollback_kode':
+                self::potonganRollbackKode($state, $log, $mulai, $anggaran);
+                break;
+            case 'rollback_db':
+                if (! empty($state['tahap_migrasi']) && ! empty($state['backup_db'])) {
+                    try {
+                        self::rollbackDatabase($state['backup_db'], $log);
+                    } catch (Throwable $e) {
+                        $log[] = 'Rollback database GAGAL: ' . $e->getMessage()
+                            . ' Pulihkan manual dari ' . basename($state['backup_db']) . ' di desa/upload/backup-updater/.';
+                    }
+                }
+                self::removeDir($state['temp_dir']);
+                $state['status'] = 'gagal';
+                $state['tahap'] = 'gagal';
+                $log[] = 'Rollback selesai; aplikasi kembali ke versi sebelum update.';
+                break;
+            default:
+                throw new Exception('Tahap pembaruan tidak dikenal: ' . $state['tahap']);
+        }
+    }
+
+    protected static function ukuranPaketRemote(string $commit): ?int
+    {
+        if (! function_exists('curl_init')) {
+            return null;
+        }
+        $url = sprintf('https://codeload.github.com/%s/%s/zip/%s', self::REPO_OWNER, self::REPO_NAME, $commit);
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_NOBODY => true, CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT => 20, CURLOPT_USERAGENT => 'OpenSID-GitHub-Updater']);
+        curl_exec($ch);
+        $ukuran = (int) curl_getinfo($ch, CURLINFO_CONTENT_LENGTH_DOWNLOAD);
+        $kode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        return ($kode === 200 && $ukuran > 1000) ? $ukuran : null;
+    }
+
+    protected static function potonganUnduh(array &$state, array &$log, float $mulai, int $anggaran): void
+    {
+        $zipFile = $state['temp_dir'] . 'update.zip';
+        $sudah = is_file($zipFile) ? (int) filesize($zipFile) : 0;
+        $total = $state['ukuran_zip'] ?? null;
+        if ($total && $sudah >= $total) {
+            $state['tahap'] = 'ekstrak';
+            $state['indeks'] = 0;
+            $state['pesan'] = 'Mengekstrak paket...';
+            $log[] = 'Paket terunduh penuh (' . round($sudah / 1048576, 2) . ' MB).';
+
+            return;
+        }
+        $url = sprintf('https://codeload.github.com/%s/%s/zip/%s', self::REPO_OWNER, self::REPO_NAME, $state['remote']['commit']);
+        $fp = fopen($zipFile, $sudah > 0 ? 'ab' : 'wb');
+        if (! $fp) {
+            throw new Exception('Gagal membuat berkas unduhan zip.');
+        }
+        $statusHttp = 0;
+        $abaikan = false;
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_TIMEOUT => max(10, $anggaran - (int) (microtime(true) - $mulai)),
+            CURLOPT_USERAGENT => 'OpenSID-GitHub-Updater',
+            CURLOPT_HEADERFUNCTION => static function ($ch, $header) use (&$statusHttp) {
+                if (preg_match('#^HTTP/\S+ (\d+)#', $header, $m)) {
+                    $statusHttp = (int) $m[1];
+                }
+
+                return strlen($header);
+            },
+            CURLOPT_WRITEFUNCTION => static function ($ch, $data) use ($fp, $sudah, &$statusHttp, &$abaikan) {
+                // Server mengabaikan Range (200 padahal minta lanjutan):
+                // jangan tempel ke berkas lama, batalkan dan mulai ulang.
+                if ($sudah > 0 && $statusHttp === 200) {
+                    $abaikan = true;
+
+                    return 0;
+                }
+
+                return fwrite($fp, $data);
+            },
+        ]);
+        if ($sudah > 0) {
+            curl_setopt($ch, CURLOPT_RESUME_FROM, $sudah);
+        }
+        curl_exec($ch);
+        $errno = curl_errno($ch);
+        curl_close($ch);
+        fclose($fp);
+
+        if ($abaikan) {
+            @unlink($zipFile);
+            $log[] = 'Server unduhan tidak mendukung lanjutan; unduhan diulang dari awal pada potongan berikutnya.';
+
+            return;
+        }
+        $sekarang = is_file($zipFile) ? (int) filesize($zipFile) : 0;
+        if ($total === null && $errno === 0 && $statusHttp === 200) {
+            $total = $sekarang;
+            $state['ukuran_zip'] = $total;
+        }
+        if ($sekarang <= $sudah && $errno !== 0) {
+            throw new Exception('Unduhan paket terputus tanpa kemajuan (curl ' . $errno . '). Periksa koneksi server lalu coba lagi; unduhan akan dilanjutkan.');
+        }
+        $state['pesan'] = 'Mengunduh paket pembaruan'
+            . ($total ? ' (' . round($sekarang / 1048576, 1) . ' / ' . round($total / 1048576, 1) . ' MB)' : '')
+            . '...';
+        if ($total && $sekarang >= $total) {
+            $state['tahap'] = 'ekstrak';
+            $state['indeks'] = 0;
+            $state['pesan'] = 'Mengekstrak paket...';
+            $log[] = 'Paket berhasil diunduh (' . round($sekarang / 1048576, 2) . ' MB).';
+        }
+    }
+
+    protected static function potonganEkstrak(array &$state, array &$log, float $mulai, int $anggaran): void
+    {
+        $zipFile = $state['temp_dir'] . 'update.zip';
+        $zip = new ZipArchive();
+        if ($zip->open($zipFile) !== true) {
+            throw new Exception('Berkas zip pembaruan rusak atau tidak dapat dibuka.');
+        }
+        if ((int) $state['indeks'] === 0) {
+            $adaInti = false;
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $nama = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+                if (strpos($nama, '../') !== false || strpos($nama, '/') === 0) {
+                    $zip->close();
+                    throw new Exception('Paket pembaruan berisi path tidak aman; dibatalkan.');
+                }
+                if (preg_match('#(^|/)index\.php$#', $nama)) {
+                    $adaInti = true;
+                }
+            }
+            if (! $adaInti) {
+                $zip->close();
+                throw new Exception('Paket pembaruan tidak berisi berkas inti aplikasi; dibatalkan.');
+            }
+            $state['total_entri'] = $zip->numFiles;
+        }
+        $extractPath = $state['temp_dir'] . 'extracted/';
+        @mkdir($extractPath, 0755, true);
+        $i = (int) $state['indeks'];
+        while ($i < $zip->numFiles && (microtime(true) - $mulai) < $anggaran) {
+            $nama = $zip->getNameIndex($i);
+            if ($nama !== false && ! $zip->extractTo($extractPath, $nama)) {
+                $zip->close();
+                throw new Exception('Gagal mengekstrak berkas paket: ' . $nama);
+            }
+            $i++;
+        }
+        $state['indeks'] = $i;
+        $zip->close();
+        $state['pesan'] = 'Mengekstrak paket (' . $i . ' / ' . $state['total_entri'] . ' berkas)...';
+        if ($i >= (int) $state['total_entri']) {
+            @unlink($zipFile);
+            $subDirs = glob($extractPath . '*', GLOB_ONLYDIR);
+            $state['source_dir'] = ! empty($subDirs) ? $subDirs[0] . '/' : $extractPath;
+            $syarat = self::syaratPhpDariPaket($state['source_dir']);
             if ($syarat !== null) {
                 $log[] = "Syarat PHP paket baru: {$syarat}; PHP server: " . PHP_VERSION;
                 if (! self::phpMemenuhiSyarat($syarat)) {
-                    throw new Exception("PHP server (" . PHP_VERSION . ") tidak memenuhi syarat paket baru ({$syarat}). Pembaruan dibatalkan sebelum menimpa berkas; naikkan versi PHP hosting terlebih dahulu.");
+                    throw new Exception('PHP server (' . PHP_VERSION . ") tidak memenuhi syarat paket baru ({$syarat}). Pembaruan dibatalkan sebelum menimpa berkas; naikkan versi PHP hosting terlebih dahulu.");
                 }
             }
+            self::cekRuangDiskUntuk($state['source_dir'], $log);
+            $state['tahap'] = 'backup_kode';
+            $state['indeks'] = 0;
+            $state['pesan'] = 'Mencadangkan kode lama...';
+            $log[] = 'Ekstrak selesai; mulai backup kode lama.';
+        }
+    }
 
-            self::cekRuangDiskUntuk($sourceDir, $log);
-
-            $backupKode = self::backupKode($log);
-            $backupDb   = self::backupDatabase($log);
-
-            $log[] = 'Menyalin berkas sistem ke direktori aplikasi...';
-            $sudahMenimpa = true;
-            $gagal = [];
-            $copiedCount = self::copyDirectoryRecursive($sourceDir, FCPATH, $gagal);
-            $log[] = "Berhasil memperbarui {$copiedCount} berkas sistem.";
-            if ($gagal) {
-                throw new Exception('Sebagian berkas gagal disalin (' . count($gagal) . '): ' . implode(', ', array_slice($gagal, 0, 10)));
+    /** Daftar berkas relatif di bawah $basis, lewati prefix tertentu. */
+    protected static function daftarBerkas(string $basis, array $lewatiPrefix = []): array
+    {
+        $hasil = [];
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($basis, \FilesystemIterator::SKIP_DOTS));
+        foreach ($it as $f) {
+            if (! $f->isFile()) {
+                continue;
             }
-
-            $terhapus = self::hapusBerkasLama($sourceDir, $log);
-            $log[] = "Sinkronisasi: {$terhapus} berkas lama yang tidak ada di paket baru dihapus.";
-
-            $tahapMigrasi = true;
-            self::jalankanMigrasi($log);
-
-            @file_put_contents(self::getVersionFilePath(), json_encode($remote, JSON_PRETTY_PRINT));
-            self::clearAppCache();
-            $log[] = 'Pembaruan selesai sepenuhnya!';
-
-            return [
-                'status'  => true,
-                'method'  => 'zip',
-                'message' => 'Aplikasi berhasil diperbarui ke commit ' . $remote['short_sha'] . '.',
-                'log'     => $log,
-            ];
-        } catch (Throwable $e) {
-            $log[] = 'GAGAL: ' . $e->getMessage();
-            if ($sudahMenimpa && $backupKode) {
-                try {
-                    self::rollbackKode($backupKode, $log);
-                    if ($tahapMigrasi && $backupDb) {
-                        self::rollbackDatabase($backupDb, $log);
-                    }
-                    $log[] = 'Rollback selesai; aplikasi kembali ke versi sebelum update.';
-                } catch (Throwable $re) {
-                    $log[] = 'Rollback otomatis GAGAL: ' . $re->getMessage()
-                        . ' Pulihkan manual dari backup: ' . basename((string) $backupKode)
-                        . ($backupDb ? ' dan ' . basename($backupDb) : '')
-                        . ' di desa/upload/backup-updater/.';
+            $rel = str_replace('\\', '/', substr($f->getPathname(), strlen($basis)));
+            foreach ($lewatiPrefix as $prefix) {
+                if (strpos($rel, $prefix) === 0) {
+                    continue 2;
                 }
             }
+            $hasil[] = $rel;
+        }
+        sort($hasil);
 
-            return [
-                'status'  => false,
-                'method'  => 'zip',
-                'message' => $e->getMessage(),
-                'log'     => $log,
-            ];
-        } finally {
-            if ($tempDir) {
-                self::removeDir($tempDir);
+        return $hasil;
+    }
+
+    protected static function potonganBackupKode(array &$state, array &$log, float $mulai, int $anggaran): void
+    {
+        $manifestFile = $state['temp_dir'] . 'manifest-backup.json';
+        if (! is_file($manifestFile)) {
+            $daftar = self::daftarBerkas(FCPATH, ['desa/upload/', 'desa/cache/', 'donjo-app/cache/', '.git/']);
+            file_put_contents($manifestFile, json_encode($daftar));
+            $state['total_backup'] = count($daftar);
+            $state['cap_backup'] = date('Ymd-His') . '-' . bin2hex(random_bytes(8));
+        }
+        $daftar = json_decode((string) file_get_contents($manifestFile), true) ?: [];
+        $i = (int) $state['indeks'];
+        $dir = self::folderBackup();
+        $part = $dir . 'sebelum-update-' . $state['cap_backup'] . '-part' . (count($state['backup_kode_parts']) + 1) . '.zip';
+        $zip = new ZipArchive();
+        if ($zip->open($part, ZipArchive::CREATE | ZipArchive::EXCL) !== true) {
+            throw new Exception('Gagal membuat berkas backup sebelum update.');
+        }
+        $jumlah = 0;
+        while ($i < count($daftar) && (microtime(true) - $mulai) < $anggaran) {
+            $rel = $daftar[$i];
+            if (is_file(FCPATH . $rel)) {
+                $zip->addFile(FCPATH . $rel, $rel);
+                $jumlah++;
+            }
+            $i++;
+            // addFile menunda kompresi sampai close(); batasi ukuran potongan
+            // agar close() tidak melewati anggaran waktu.
+            if ($jumlah >= 300) {
+                break;
             }
         }
+        if ($jumlah === 0 && $i < count($daftar)) {
+            $zip->close();
+            @unlink($part);
+            throw new Exception('Backup kode tidak membuat kemajuan; pembaruan dibatalkan.');
+        }
+        if (! $zip->close() || ($jumlah > 0 && (! is_file($part) || filesize($part) === 0))) {
+            @unlink($part);
+            throw new Exception('Backup kode sebelum update gagal; pembaruan dibatalkan.');
+        }
+        if ($jumlah > 0) {
+            $state['backup_kode_parts'][] = $part;
+        } else {
+            @unlink($part);
+        }
+        $state['indeks'] = $i;
+        $state['pesan'] = 'Mencadangkan kode lama (' . $i . ' / ' . count($daftar) . ' berkas)...';
+        if ($i >= count($daftar)) {
+            $log[] = 'Backup kode selesai dalam ' . count($state['backup_kode_parts']) . ' bagian zip.';
+            $state['tahap'] = 'backup_db';
+            $state['indeks'] = 0;
+            $state['pesan'] = 'Mencadangkan database...';
+        }
+    }
+
+    protected static function potonganSalin(array &$state, array &$log, float $mulai, int $anggaran): void
+    {
+        $manifestFile = $state['temp_dir'] . 'manifest-salin.json';
+        if (! is_file($manifestFile)) {
+            $daftar = array_values(array_filter(
+                self::daftarBerkas($state['source_dir']),
+                static fn ($rel) => ! self::dilindungi($rel)
+            ));
+            file_put_contents($manifestFile, json_encode($daftar));
+            $state['total_salin'] = count($daftar);
+            $state['gagal_salin'] = [];
+        }
+        $daftar = json_decode((string) file_get_contents($manifestFile), true) ?: [];
+        $i = (int) $state['indeks'];
+        $state['sudah_menimpa'] = true;
+        while ($i < count($daftar) && (microtime(true) - $mulai) < $anggaran) {
+            $rel = $daftar[$i];
+            $tujuan = FCPATH . $rel;
+            $folder = dirname($tujuan);
+            if (! is_dir($folder)) {
+                @mkdir($folder, 0755, true);
+            }
+            if (! @copy($state['source_dir'] . $rel, $tujuan)) {
+                $state['gagal_salin'][] = $rel;
+            }
+            $i++;
+        }
+        $state['indeks'] = $i;
+        $state['pesan'] = 'Menyalin berkas baru (' . $i . ' / ' . count($daftar) . ')...';
+        if ($i >= count($daftar)) {
+            if (! empty($state['gagal_salin'])) {
+                throw new Exception('Sebagian berkas gagal disalin (' . count($state['gagal_salin']) . '): '
+                    . implode(', ', array_slice($state['gagal_salin'], 0, 10)));
+            }
+            $log[] = 'Berhasil memperbarui ' . count($daftar) . ' berkas sistem.';
+            $state['tahap'] = 'sinkron';
+            $state['indeks'] = 0;
+            $state['pesan'] = 'Membersihkan berkas lama...';
+        }
+    }
+
+    protected static function potonganRollbackKode(array &$state, array &$log, float $mulai, int $anggaran): void
+    {
+        $parts = $state['backup_kode_parts'];
+        $i = (int) $state['indeks'];
+        if ($i === 0) {
+            // Hapus berkas baru yang tidak ada di backup, seperti rollback lama.
+            $manifest = [];
+            foreach ($parts as $part) {
+                $zip = new ZipArchive();
+                if ($zip->open($part) === true) {
+                    for ($j = 0; $j < $zip->numFiles; $j++) {
+                        $manifest[str_replace('\\', '/', (string) $zip->getNameIndex($j))] = true;
+                    }
+                    $zip->close();
+                }
+            }
+            self::hapusTidakDiManifest($manifest, $log);
+            $log[] = 'Rollback kode dari ' . count($parts) . ' bagian backup...';
+        }
+        while ($i < count($parts) && (microtime(true) - $mulai) < $anggaran) {
+            $zip = new ZipArchive();
+            if ($zip->open($parts[$i]) !== true || ! $zip->extractTo(FCPATH)) {
+                throw new Exception('Rollback kode gagal pada bagian ' . basename($parts[$i])
+                    . '; pulihkan manual dari desa/upload/backup-updater/.');
+            }
+            $zip->close();
+            $i++;
+        }
+        $state['indeks'] = $i;
+        $state['pesan'] = 'Rollback kode (' . $i . ' / ' . count($parts) . ' bagian)...';
+        if ($i >= count($parts)) {
+            $state['tahap'] = 'rollback_db';
+            $state['indeks'] = 0;
+        }
+    }
+
+    protected static function persenKemajuan(array $state): int
+    {
+        $bobot = ['unduh' => [0, 25], 'ekstrak' => [25, 40], 'backup_kode' => [40, 60],
+            'backup_db' => [60, 65], 'salin' => [65, 90], 'sinkron' => [90, 93],
+            'migrasi' => [93, 100], 'selesai' => [100, 100], 'gagal' => [100, 100],
+            'rollback_kode' => [0, 90], 'rollback_db' => [90, 100]];
+        [$awal, $akhir] = $bobot[$state['tahap']] ?? [0, 100];
+        $rasio = 0.0;
+        $total = null;
+        if ($state['tahap'] === 'unduh' && ! empty($state['ukuran_zip'])) {
+            $zipFile = ($state['temp_dir'] ?? '') . 'update.zip';
+            $rasio = is_file($zipFile) ? min(1, filesize($zipFile) / $state['ukuran_zip']) : 0;
+        } elseif ($state['tahap'] === 'ekstrak') {
+            $total = $state['total_entri'] ?? null;
+        } elseif ($state['tahap'] === 'backup_kode') {
+            $total = $state['total_backup'] ?? null;
+        } elseif ($state['tahap'] === 'salin') {
+            $total = $state['total_salin'] ?? null;
+        } elseif ($state['tahap'] === 'rollback_kode') {
+            $total = count($state['backup_kode_parts'] ?? []);
+        }
+        if ($total) {
+            $rasio = min(1, ((int) ($state['indeks'] ?? 0)) / $total);
+        }
+
+        return (int) round($awal + ($akhir - $awal) * $rasio);
+    }
+
+    protected static function berkasState(): string
+    {
+        return self::folderBackup() . 'update-state.json';
+    }
+
+    protected static function bacaState(): ?array
+    {
+        $file = self::berkasState();
+        if (! is_file($file)) {
+            return null;
+        }
+        $data = json_decode((string) @file_get_contents($file), true);
+
+        return is_array($data) ? $data : null;
+    }
+
+    protected static function tulisState(array $state): void
+    {
+        @file_put_contents(self::berkasState(), json_encode($state, JSON_PRETTY_PRINT), LOCK_EX);
+    }
+
+    /** Kunci proses antar-request; null bila potongan lain sedang berjalan. */
+    protected static function ambilKunci()
+    {
+        $fp = @fopen(self::folderBackup() . 'update.lock', 'c');
+        if (! $fp || ! flock($fp, LOCK_EX | LOCK_NB)) {
+            if ($fp) {
+                fclose($fp);
+            }
+
+            return null;
+        }
+
+        return $fp;
+    }
+
+    protected static function lepasKunci($fp): void
+    {
+        if ($fp) {
+            flock($fp, LOCK_UN);
+            fclose($fp);
+        }
+    }
+
+    /** Log persisten updater di folder backup (terlindung .htaccess). */
+    protected static function catatLog(array $baris): void
+    {
+        if (! $baris) {
+            return;
+        }
+        $isi = '';
+        foreach ($baris as $b) {
+            $isi .= '[' . date('Y-m-d H:i:s') . '] ' . $b . "\n";
+        }
+        @file_put_contents(self::folderBackup() . 'update.log', $isi, FILE_APPEND | LOCK_EX);
     }
 
     protected static function preflight(array &$log): void

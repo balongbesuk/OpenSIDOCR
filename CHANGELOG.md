@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+### Updater bertahap, kunci proses, dan log persisten
+- Fix: pembaruan aplikasi tidak lagi satu request panjang (unduh zip repo penuh + ekstrak + backup + salin + migrasi sekaligus) yang diputus proxy/CDN sekitar 100 detik (mis. Cloudflare 524) sehingga update gagal di tengah tanpa catatan. Kini modal memanggil tahap pendek berurutan — unduh (bisa dilanjutkan), ekstrak, backup kode per bagian, backup database, salin per kelompok berkas, sinkronisasi, migrasi — masing-masing di bawah ~40 detik, dengan persen kemajuan dan baris log tampil di modal.
+- State proses tersimpan di `desa/upload/backup-updater/update-state.json`; koneksi terputus di tengah tidak mengulang dari nol, tekan Perbarui lagi untuk melanjutkannya. Token proses + kunci berkas menolak klik ganda dan tab/sesi lain selama pembaruan berjalan (proses macet bisa diambil alih sesudah 15 menit).
+- Log updater kini persisten di `desa/upload/backup-updater/update.log` (folder terlindung `.htaccess`; pengguna nginx tetap wajib aturan deny, lihat README), dan kegagalan sesudah penyalinan tetap memicu rollback otomatis, kini juga bertahap.
+
 ### Migrasi PHP 8.3 dan tambalan advisory
 - Generik untuk semua desa: hardcode nama desa di pesan Layanan Mandiri, template surat f-2.01, komentar tema, README, dan catatan rilis dibersihkan; nama repositori `balongbesuk/OpenSIDOCR` dipertahankan karena updater mengunduh pembaruan dari sana.
 - Syarat PHP naik dari 8.2 ke **8.3** (`composer.json` `php: ^8.3`, `config.platform.php: 8.3.0`). Sudah teruji di PHP 8.3.36 dan 8.3.38. Instalasi yang masih PHP 8.2 harus naik versi PHP dulu (mis. lewat panel hosting, pilih PHP 8.3 untuk situsnya) sebelum memperbarui aplikasi; updater memeriksa syarat PHP paket sebelum menimpa berkas, jadi update akan ditolak dengan pesan jelas bila server masih PHP 8.2.
