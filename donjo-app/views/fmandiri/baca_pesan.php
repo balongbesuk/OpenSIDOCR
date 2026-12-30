@@ -6,7 +6,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * File ini:
  *
  * View modul Layanan Mandiri > Pesan > Baca Pesan
- * Redesigned with Next-Gen UI/UX Pro Max (Tema Desa Balongbesuk)
+ * Redesigned with Next-Gen UI/UX Pro Max (Tema Layanan Mandiri)
  *
  * donjo-app/views/fmandiri/baca_pesan.php
  */

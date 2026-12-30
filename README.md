@@ -117,7 +117,7 @@ Tema sudah dinamis mengikuti nama desa dan domain di pengaturan OpenSID. Untuk m
 
 - **OpenSID**: Dikembangkan oleh Komunitas OpenSID ([https://github.com/OpenSID/OpenSID](https://github.com/OpenSID/OpenSID)) di bawah lisensi GNU General Public License v3.0 (GPLv3).
 - **RapidOCR**: Engine OCR berbasis ONNX Runtime oleh RapidAI ([https://github.com/RapidAI/RapidOCR](https://github.com/RapidAI/RapidOCR)).
-- **Custom Modul Impor OCR & Pindah KK**: Dikembangkan oleh Tim Desa Balongbesuk / OpenSID Custom.
+- **Custom Modul Impor OCR & Pindah KK**: Dikembangkan oleh Tim OpenSIDOCR.
 
 
 ---

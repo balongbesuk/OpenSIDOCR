@@ -6,7 +6,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * File ini:
  *
  * View Template Layanan Mandiri
- * Rombak Total Sesuai Mockup UI/UX Pro Max (Tema Desa Balongbesuk)
+ * Rombak Total Sesuai Mockup UI/UX Pro Max (Tema Layanan Mandiri)
  *
  * donjo-app/views/fmandiri/template.php
  */
@@ -547,7 +547,7 @@ if ($id_pend_login) {
 				</nav>
 			</div>
 
-			<!-- Bottom Card in Sidebar: Pelayanan Desa untuk Warga Balongbesuk -->
+			<!-- Bottom Card in Sidebar: Pelayanan Desa untuk Warga -->
 			<div class="p-4 border-t border-slate-100 bg-slate-50/50">
 				<div class="relative bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex items-center justify-between overflow-hidden group">
 					<div class="flex items-center space-x-3 pr-2">

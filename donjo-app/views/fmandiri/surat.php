@@ -6,7 +6,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * File ini:
  *
  * View modul Layanan Mandiri > Surat
- * Rombak Total Sesuai Mockup UI/UX Pro Max (Tema Desa Balongbesuk)
+ * Rombak Total Sesuai Mockup UI/UX Pro Max (Tema Layanan Mandiri)
  *
  * donjo-app/views/fmandiri/surat.php
  */

@@ -6,7 +6,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * File ini:
  *
  * View modul Layanan Mandiri > Surat > Permohonan Surat (TinyMCE)
- * Redesigned with Next-Gen UI/UX Pro Max (Tema Desa Balongbesuk)
+ * Redesigned with Next-Gen UI/UX Pro Max (Tema Layanan Mandiri)
  *
  * donjo-app/views/fmandiri/permohonan_surat_tinymce.php
  */

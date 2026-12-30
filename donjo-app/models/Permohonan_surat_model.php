@@ -337,7 +337,7 @@ class Permohonan_surat_model extends MY_Model
 
             case PermohonanSurat::SUDAH_DIAMBIL:
                 $subjek = "Permohonan Surat {$nama_surat} - Selesai / Sudah Diambil";
-                $pesan  = "Surat {$nama_surat} ({$no_antrian}) telah diserahkan dan proses layanan telah selesai. Terima kasih telah memanfaatkan Layanan Mandiri Desa Balongbesuk.";
+                $pesan  = "Surat {$nama_surat} ({$no_antrian}) telah diserahkan dan proses layanan telah selesai. Terima kasih telah memanfaatkan Layanan Mandiri Desa.";
                 break;
 
             case PermohonanSurat::BELUM_LENGKAP:

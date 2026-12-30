@@ -1338,7 +1338,7 @@
         </tr>
         <tr>
             <td colspan="2">&nbsp;</td>
-            <td colspan="10" class="tengah">Kepala Desa Balongbesuk</td>
+            <td colspan="10" class="tengah">Kepala Desa</td>
             <td colspan="24">&nbsp;</td>
             <td colspan="10" class="tengah">&nbsp;</td>
             <td colspan="2">&nbsp;</td>

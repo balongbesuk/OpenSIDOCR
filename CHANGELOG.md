@@ -3,6 +3,7 @@
 ## 2026-12-30
 
 ### Migrasi PHP 8.3 dan tambalan advisory
+- Generik untuk semua desa: hardcode nama desa di pesan Layanan Mandiri, template surat f-2.01, komentar tema, README, dan catatan rilis dibersihkan; nama repositori `balongbesuk/OpenSIDOCR` dipertahankan karena updater mengunduh pembaruan dari sana.
 - Syarat PHP naik dari 8.2 ke **8.3** (`composer.json` `php: ^8.3`, `config.platform.php: 8.3.0`). Sudah teruji di PHP 8.3.36 dan 8.3.38. Instalasi yang masih PHP 8.2 harus naik versi PHP dulu (mis. lewat panel hosting, pilih PHP 8.3 untuk situsnya) sebelum memperbarui aplikasi; updater memeriksa syarat PHP paket sebelum menimpa berkas, jadi update akan ditolak dengan pesan jelas bila server masih PHP 8.2.
 - `openspout/openspout` 4.28.5 -> **4.33.2**: menutup 3 advisory OpenSpout (termasuk XLSX/ODS reader memory exhaustion) yang tambalannya mensyaratkan PHP 8.3+. Penjaga berkas spreadsheet di aplikasi tetap dipertahankan.
 - `spipu/html2pdf` 5.3.3 -> **5.4.0**: menutup advisory SSRF bypass allowlist. Pembuatan PDF tetap tidak mengizinkan host remote.
@@ -179,7 +180,7 @@
 - Memperbaiki pembacaan `config_desa.php` dan `commons/disqus.php` dengan mengganti `FCPATH . $folder_themes` menjadi `dirname(__DIR__)` di `commons/disqus.php`, `commons/meta.php`, `layouts/artikel.tpl.php`, `layouts/halaman_statis.tpl.php`, dan `partials/kelompok.php` (karena `$folder_themes` OpenSID bernilai relatif `../../desa/themes/tema`), serta menormalisasi `HTTP_HOST` (case-insensitive & tanpa port) untuk pengecekan `onesignal_host`.
 
 ### Layanan Mandiri (`/layanan-mandiri/beranda`) & Polish Tema (`desa/themes/tema`)
-- Layanan Mandiri (`donjo-app/views/fmandiri/beranda.php`, `template.php`): mendinamiskan 3 hardcode `"Balongbesuk"`, menghapus pembatasan zoom `user-scalable=no`, menambahkan SRI (SHA-384) pada Font Awesome `6.5.1` & SmartWizard `5`, meningkatkan kontras teks (`text-slate-500`/`300`), menambahkan `width`/`height` foto profil, menaikkan tap target tombol aksi ke `>=44px`, dan menambahkan `aria-label` pada tombol FAB `+`.
+- Layanan Mandiri (`donjo-app/views/fmandiri/beranda.php`, `template.php`): mendinamiskan 3 hardcode nama desa, menghapus pembatasan zoom `user-scalable=no`, menambahkan SRI (SHA-384) pada Font Awesome `6.5.1` & SmartWizard `5`, meningkatkan kontras teks (`text-slate-500`/`300`), menambahkan `width`/`height` foto profil, menaikkan tap target tombol aksi ke `>=44px`, dan menambahkan `aria-label` pada tombol FAB `+`.
 - Polish Tema (`desa/themes/tema`): mengganti gradient teks menjadi warna solid & menghapus titik di akhir judul (`partials/slider.php`, `commons/profildesa.php`), menghapus orb blur dekoratif (`commons/profildesa.php`, `commons/copyleft.php`), serta menenangkan animasi hover (`commons/profildesa.php`, `partials/content.php`).
 
 ### Komentar Bawaan & Portabilitas Tema (`desa/themes/tema`)
@@ -197,7 +198,7 @@
 
 ### Console, Security Header, & Widget
 - `Permissions-Policy`: menghapus 8 directive usang (`ambient-light-sensor`, `battery`, `document-domain`, `layout-animations`, `legacy-image-formats`, `oversized-images`, `unoptimized-images`, `unsized-media`) di `donjo-app/third_party/security/config/security/headers.php`.
-- OneSignal SDK: membatasi inisialisasi agar hanya berjalan pada host produksi `balongbesuk.desa.id` (`desa/themes/tema/commons/meta.php`).
+- OneSignal SDK: membatasi inisialisasi agar hanya berjalan pada host produksi desa (`desa/themes/tema/commons/meta.php`).
 - Highcharts & PWA SW: memuat `highcharts-more.js` dan `accessibility.js` di dalam `hcScript.onload` (`desa/themes/tema/widgets/perkembangan_penduduk.php`), serta membatasi `StaleWhileRevalidate` pada `pwabuilder-sw.js` hanya untuk request same-origin.
 
 ### Tema Publik (`desa/themes/tema`)

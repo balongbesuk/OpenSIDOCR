@@ -6,7 +6,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * File ini:
  *
  * View modul Layanan Mandiri > Form Dokumen (Upload / Ubah Berkas)
- * Redesigned with Next-Gen UI/UX Pro Max & Full Security Hardening (Tema Desa Balongbesuk)
+ * Redesigned with Next-Gen UI/UX Pro Max & Full Security Hardening (Tema Layanan Mandiri)
  *
  * donjo-app/views/fmandiri/dokumen/form.php
  */

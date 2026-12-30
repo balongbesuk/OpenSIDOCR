@@ -191,7 +191,7 @@
                                 </span>
                             </div>
                             <p align="justify" style="color: #334155; line-height: 1.6; margin-bottom: 12px; font-size: 13px;">
-                                <strong>OpenSIDOCR</strong> adalah aplikasi Sistem Informasi Desa (SID) hasil pengembangan lanjutan dari <strong>OpenSID versi 2403.0.0 dan seterusnya</strong> yang dikembangkan oleh <strong>Pemerintah Desa Balongbesuk</strong>.
+                                <strong>OpenSIDOCR</strong> adalah aplikasi Sistem Informasi Desa (SID) hasil pengembangan lanjutan dari <strong>OpenSID versi 2403.0.0 dan seterusnya</strong> yang dikembangkan oleh <strong>Tim OpenSIDOCR</strong>.
                             </p>
                             <p align="justify" style="color: #475569; line-height: 1.6; margin-bottom: 15px; font-size: 13px;">
                                 Aplikasi ini menggabungkan seluruh keandalan sistem administrasi kependudukan OpenSID dengan serangkaian inovasi terkini:

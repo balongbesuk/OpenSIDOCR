@@ -6,7 +6,7 @@ defined('BASEPATH') || exit('No direct script access allowed');
  * File ini:
  *
  * View Modal Penilaian Kepuasan Layanan Mandiri
- * Redesain Modern Card Dialog (Tema Desa Balongbesuk)
+ * Redesain Modern Card Dialog (Tema Layanan Mandiri)
  *
  * donjo-app/views/fmandiri/pendapat.php
  */
