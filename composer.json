@@ -9,12 +9,11 @@
 	],
 	"require": {
 		"php": "^8.3",
-		"agungsugiarto/codeigniter-datables": "1.x-dev",
 		"codeigniter/framework": "^3.1",
 		"google/apiclient": "^2.11",
 		"illuminate/database": "^8.78",
 		"illuminate/pagination": "^8.79",
-		"jenssegers/blade": "^1.4",
+		"illuminate/view": "^8.78",
 		"mike42/escpos-php": "^5.0",
 		"openspout/openspout": "^4.33.2",
 		"simplehtmldom/simplehtmldom": "^2.0@RC",
@@ -56,7 +55,8 @@
 			"App\\": "app/"
 		},
 		"files": [
-			"app/Compat/OpenSpoutCompat.php"
+			"app/Compat/OpenSpoutCompat.php",
+			"app/DataTables/helper.php"
 		]
 	},
 	"extra": {

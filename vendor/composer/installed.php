@@ -3,22 +3,13 @@
         'name' => 'opendesa/opensid',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'bf37f9048a2737fa4f948790c3f6c8a1d1c5afdd',
+        'reference' => '9159aa7633754331fd169469b6e7e3d54dc9c902',
         'type' => 'project',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
         'dev' => true,
     ),
     'versions' => array(
-        'agungsugiarto/codeigniter-datables' => array(
-            'pretty_version' => '1.x-dev',
-            'version' => '1.9999999.9999999.9999999-dev',
-            'reference' => 'afcb9b4174ce550e8e22ac241aaf69377d6c3dce',
-            'type' => 'library',
-            'install_path' => __DIR__ . '/../agungsugiarto/codeigniter-datables',
-            'aliases' => array(),
-            'dev_requirement' => false,
-        ),
         'carbonphp/carbon-doctrine-types' => array(
             'pretty_version' => '3.2.1',
             'version' => '3.2.1.0',
@@ -217,15 +208,6 @@
             'aliases' => array(),
             'dev_requirement' => false,
         ),
-        'jenssegers/blade' => array(
-            'pretty_version' => 'v1.4.0',
-            'version' => '1.4.0.0',
-            'reference' => '22a3700e9fc469c19dd1c5e5bd1b9138195e421f',
-            'type' => 'library',
-            'install_path' => __DIR__ . '/../jenssegers/blade',
-            'aliases' => array(),
-            'dev_requirement' => false,
-        ),
         'mike42/escpos-php' => array(
             'pretty_version' => 'v5.0',
             'version' => '5.0.0.0',
@@ -274,7 +256,7 @@
         'opendesa/opensid' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'bf37f9048a2737fa4f948790c3f6c8a1d1c5afdd',
+            'reference' => '9159aa7633754331fd169469b6e7e3d54dc9c902',
             'type' => 'project',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

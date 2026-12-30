@@ -2,6 +2,11 @@
 
 ## 2026-12-30
 
+### Persiapan migrasi illuminate: Blade dan DataTables tanpa pengunci versi
+- `jenssegers/blade` (mengunci illuminate/view <= 8) diganti factory Blade mandiri `App\View\BladeFactory` di atas `illuminate/view` langsung, yang kini menjadi dependensi langsung. Directive dan shared data aplikasi tidak berubah.
+- `agungsugiarto/codeigniter-datables` (mengunci illuminate <= 9) di-vendor ke `app/DataTables` dengan namespace `App\DataTables` (lisensi MIT dipertahankan, lihat `app/DataTables/LICENSE.md`), sehingga constraint paket tidak lagi mengunci versi illuminate. Helper `datatables()` dan konfigurasi engine tidak berubah bagi pemanggil.
+- Kedua langkah ini persiapan migrasi illuminate 11/Carbon 3; versi illuminate yang berjalan belum berubah.
+
 ### Updater delta, backup ringan, dan preflight kuota
 - Paket delta: updater kini membandingkan commit lokal dengan commit terbaru lewat GitHub Compare API dan hanya mengunduh berkas yang berubah/bertambah/berpindah nama, masing-masing diverifikasi checksum blob Git (SHA-1) sebelum dipakai; berkas yang dinyatakan terhapus ikut dihapus pada tahap sinkronisasi (berkas root dan `desa/` tetap tidak pernah dihapus, sama seperti paket penuh). Delta otomatis ditinggalkan dan beralih ke zip repo penuh — sebelum ada berkas aplikasi ditimpa — bila commit lokal tidak dikenal, riwayat divergen/mundur, daftar berubah mencapai batas 300 berkas Compare API, ada path/status berkas tidak aman, atau unduhan/checksum gagal sesudah dua percobaan. Ini memangkas unduhan update kecil dari zip repo penuh menjadi hanya berkas berubah, penting untuk hosting berkuota/bandwidth terbatas.
 - Backup ringan: backup sebelum update tidak lagi menyalin seluruh kode; hanya berkas yang akan ditimpa atau dihapus yang dicadangkan (berkas identik tidak dicadangkan dan tidak disalin ulang, termasuk pada jalur zip penuh yang kini membandingkan hash paket secara bertahap). Daftar berkas baru/dihapus dicatat di manifest `.updater-manifest.json` di dalam zip backup pertama, dan rollback otomatis hanya menghapus berkas baru itu lalu memulihkan berkas yang dicadangkan — berkas lain tidak disentuh. Dump database tetap dibuat dan kegagalannya tetap membatalkan update.

@@ -69,7 +69,7 @@ if (! function_exists('view')) {
     {
         $CI = &get_instance();
 
-        $factory = new Jenssegers\Blade\Blade(config_item('views_blade'), config_item('cache_blade'));
+        $factory = new App\View\BladeFactory((array) config_item('views_blade'), config_item('cache_blade'));
 
         if (func_num_args() === 0) {
             return $factory;
