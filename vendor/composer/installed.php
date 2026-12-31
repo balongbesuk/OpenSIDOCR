@@ -353,9 +353,9 @@
             'dev_requirement' => false,
         ),
         'openspout/openspout' => array(
-            'pretty_version' => 'v4.33.2',
-            'version' => '4.33.2.0',
-            'reference' => 'f83e2a48257434caf73d61dfb84c92dd5f6ef62f',
+            'pretty_version' => 'v4.33.3',
+            'version' => '4.33.3.0',
+            'reference' => '8c00c83f67ea785308aedd449fc1bd9a1f466491',
             'type' => 'library',
             'install_path' => __DIR__ . '/../openspout/openspout',
             'aliases' => array(),

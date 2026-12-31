@@ -2,6 +2,10 @@
 
 ## 2026-12-31
 
+### OpenSpout 4.33.3, advisory XLSX baru tertutup
+- `openspout/openspout` 4.33.2 -> **4.33.3** menambal advisory medium PKSA-ksz1-8djv-qfc9 / GHSA-2fvc-2hc6-3v92 (terbit 31 Desember 2026): reader XLSX menghabiskan waktu kuadratik pada format angka dengan kurung siku yang tidak tertutup, sehingga berkas rekayasa bisa membuat impor spreadsheet sangat lambat (DoS). Perbaikannya hanya mengubah pola regex pembersih format di `StyleManager`; syarat PHP tetap ~8.3+.
+- Constraint `composer.json` naik ke `^4.33.3`; `composer.lock`, `vendor/openspout/openspout`, dan `vendor/composer/installed.json`/`installed.php` disinkronkan. `composer audit` kembali **0 advisory**. Penjaga `SpreadsheetGuard` di aplikasi tetap dipertahankan sebagai pertahanan berlapis.
+
 ### Vendor mati dibersihkan, PHP 8.4 teruji, OCR KK teruji lokal
 - Vendor mati sisa migrasi mesin PDF dan persiapan illuminate dihapus dari repositori: `vendor/spipu` (html2pdf), `vendor/tecnickcom` (TCPDF), `vendor/jenssegers` (blade), dan `vendor/agungsugiarto` (codeigniter-datables) sudah tidak ada; isi `vendor/` sinkron dengan `composer.lock`. Empat berkas vendor lama illuminate masih tertinggal di GitHub karena push snapshot tidak bisa menghapus, tidak dirujuk autoload.
 - PHP **8.4.29** teruji lokal (halaman utama, dashboard, Data Penduduk, Cetak Surat normal tanpa deprecation/fatal baru). Syarat aplikasi tetap PHP ^8.3, jadi PHP 8.3 dan 8.4 sama-sama didukung.

@@ -89,7 +89,7 @@ use OpenSpout\Reader\XLSX\Reader as XlsxReader;
  * Penjaga berkas XLSX/ODS sebelum dibaca OpenSpout.
  * Berkas dengan elemen XML ber-atribut berlebihan atau isi unzip
  * terlalu besar ditolak sebelum reader menyentuhnya (pertahanan
- * berlapis di atas tambalan OpenSpout 4.33.2).
+ * berlapis di atas tambalan OpenSpout 4.33.3).
  */
 class SpreadsheetGuard
 {

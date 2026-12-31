@@ -16,7 +16,7 @@
 		"illuminate/view": "^12.0",
 		"mike42/escpos-php": "^5.0",
 		"nesbot/carbon": "^3.0",
-		"openspout/openspout": "^4.33.2",
+		"openspout/openspout": "^4.33.3",
 		"simplehtmldom/simplehtmldom": "^2.0@RC",
 		"symfony/process": "^7.0",
 		"symfony/var-dumper": "^7.0",
