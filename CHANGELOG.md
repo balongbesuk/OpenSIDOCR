@@ -2,6 +2,12 @@
 
 ## 2026-12-31
 
+### Migrasi illuminate 12
+- Komponen Laravel naik dari 11.51.0 ke **illuminate 12.78.0** (`database`, `pagination`, `view`, dan komponen pendukungnya, termasuk komponen baru `illuminate/reflection`), ditambah `symfony/polyfill-php84` 1.43.0 dan `symfony/polyfill-php85` 1.44.0. Syarat PHP tetap ^8.3 (illuminate 12 sendiri mensyaratkan PHP ^8.2); Carbon tetap 3.17.0 dan Symfony tetap 7.4.28.
+- Tidak ada penyesuaian API yang diperlukan: perubahan tidak kompatibel illuminate 12 (konstruktor `Blueprint`/grammar database yang kini menerima `Connection`, inspeksi multi-skema, `HasUuids` UUIDv7) tidak dipakai aplikasi — `Blueprint` hanya muncul sebagai type-hint closure `Schema::create`/`Schema::table`, dan binding manual `App\View\BladeFactory` serta `db.schema`/`db.connection` dari migrasi illuminate 11 tetap berlaku apa adanya.
+- `voku/anti-xss` 4.2.5 -> **4.2.6** menambal advisory baru PKSA-15hw-swtq-t9wr (`xss_clean()` meloloskan sebagian URL `javascript:`), sehingga `composer audit` tetap **0 advisory**.
+- Cache Blade lama (`storage/framework/views`) perlu dibersihkan sekali sesudah update agar template dikompilasi ulang oleh compiler illuminate/view 12.
+
 ### Font inti mPDF tanpa ttfonts, DTKS lebih ringkas
 - `App\Services\PdfSurat` kini menegaskan mode font inti mPDF (`utf-8-c`, `fontDir` kosong, tanpa font substitusi cadangan): surat/laporan/DTKS hanya memakai font inti helvetica/times/courier yang metriknya bawaan mPDF. Folder `vendor/mpdf/mpdf/ttfonts` (88 MB font biner) tidak diperlukan dan tidak didistribusikan (diabaikan `.gitignore`), sehingga repositori tetap lengkap untuk deploy/updater tanpa berkas biner font. Teruji render surat dan tabel DTKS dengan folder ttfonts disingkirkan.
 - Formulir DTKS Regsosek lebih ringkas: padding vertikal sel tabel cetak DTKS dirapatkan (5px -> 2px) karena metrik tabel mPDF menghitung padding penuh; isi formulir tidak berubah, paginasi kembali mendekati mesin lama.

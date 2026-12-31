@@ -20,7 +20,7 @@ use Illuminate\View\FileViewFinder;
  * pengganti jenssegers/blade yang mengunci illuminate <= 8.
  *
  * Registrasi binding dilakukan manual meniru ViewServiceProvider,
- * karena provider illuminate/view 11 memanggil $app->terminating()
+ * karena provider illuminate/view 11/12 memanggil $app->terminating()
  * dan $app['config']->get() yang hanya tersedia di aplikasi Laravel
  * penuh, bukan Container polos yang dipakai di sini.
  */

@@ -79,7 +79,7 @@ $capsule->getContainer()->singleton('db', static function () use ($capsule) {
     return $capsule->getDatabaseManager();
 });
 
-// illuminate/database 11 tidak lagi mengikat 'db.schema' lewat Capsule,
+// illuminate/database 11/12 tidak lagi mengikat 'db.schema' lewat Capsule,
 // padahal facade Schema membutuhkannya (hasTable/hasColumn di banyak tempat).
 $capsule->getContainer()->bind('db.connection', static function () use ($capsule) {
     return $capsule->getConnection();
