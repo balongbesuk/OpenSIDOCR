@@ -1,5 +1,16 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.10 (PHP 8.3/8.4, illuminate 12, Mesin PDF mPDF, dan Advisory Nol)
+
+Rilis pemeliharaan besar fondasi aplikasi: syarat PHP naik, komponen Laravel diperbarui dua lini mayor, mesin PDF diganti, updater diperkuat, dan seluruh advisory keamanan dependensi tertutup (`composer audit` 0 advisory):
+
+1. **Syarat PHP 8.3+:** PHP 8.2 tidak lagi didukung. Teruji di PHP 8.3 dan **PHP 8.4.29** (halaman utama, dashboard, kependudukan, dan cetak surat normal). Instalasi yang masih PHP 8.2 harus naik versi PHP dulu sebelum memperbarui aplikasi; updater menolak update dengan pesan jelas bila syarat PHP paket baru tidak terpenuhi.
+2. **Komponen Laravel (illuminate) 12.78.0:** naik bertahap dari illuminate 8 ke 11 lalu 12, disertai Carbon 3.17.0 dan Symfony 7.4.28. Blade kini memakai `illuminate/view` langsung dan DataTables di-vendor ke `app/DataTables`, sehingga tidak ada lagi paket pengunci versi illuminate. Cache Blade lama perlu dibersihkan sekali sesudah update.
+3. **Mesin PDF mPDF 8.4.0:** menggantikan html2pdf/TCPDF yang advisory-nya tidak tertambal di lini lama. QR Code memakai chillerlan/php-qrcode 6.0.1. Template surat/lampiran/DTKS yang sudah ada tidak perlu diubah; resource remote tetap diblokir (gambar harus berkas lokal atau `data:image`). Font surat memakai font inti mPDF sehingga folder font biner `ttfonts` tidak perlu didistribusikan. Ekstensi `gd`, `dom`, `intl`, dan `zip` wajib aktif.
+4. **Keamanan dependensi bersih:** OpenSpout 4.33.2, escpos-php 5.0, anti-xss 4.2.6, TinyMCE 8.12.0, perbaikan XSS hasil scan QR, dan vendor mati (spipu, tecnickcom, jenssegers, agungsugiarto) dihapus dari repositori.
+5. **Updater bertahap + delta:** pembaruan tidak lagi satu request panjang yang diputus proxy/CDN; kini bertahap dengan persen kemajuan, log persisten, kunci proses, paket delta hanya berkas berubah (terverifikasi checksum), backup ringan hanya berkas yang ditimpa/dihapus plus dump database, preflight kuota ruang tulis, dan rollback otomatis bila gagal sesudah penyalinan.
+6. **OCR KK:** pratinjau impor Scan/Foto KK read-only (hanya NIK tidak 16 digit yang bisa dikoreksi) dan teruji lokal berjalan lancar; sedikit pembacaan yang kurang dicatat untuk perbaikan berikutnya, hasil pratinjau tetap wajib diperiksa sebelum simpan.
+
 ### Rilis v1.2.9 (Optimalisasi Komprehensif Responsivitas Mobile, Navigasi Sidebar, Layanan Mandiri, dan Cetak Surat)
 
 Rilis pembaruan antarmuka responsif mobile terpadu di seluruh modul admin OpenSID, pemulihan panel identitas desa dan navigasi sidebar di ponsel, penyempurnaan modul layanan persuratan, pengaturan mandiri, optimasi gambar, dan survei kepuasan layanan:

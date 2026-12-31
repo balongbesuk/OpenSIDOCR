@@ -2,6 +2,11 @@
 
 ## 2026-12-31
 
+### Vendor mati dibersihkan, PHP 8.4 teruji, OCR KK teruji lokal
+- Vendor mati sisa migrasi mesin PDF dan persiapan illuminate dihapus dari repositori: `vendor/spipu` (html2pdf), `vendor/tecnickcom` (TCPDF), `vendor/jenssegers` (blade), dan `vendor/agungsugiarto` (codeigniter-datables) sudah tidak ada; isi `vendor/` sinkron dengan `composer.lock`. Empat berkas vendor lama illuminate masih tertinggal di GitHub karena push snapshot tidak bisa menghapus, tidak dirujuk autoload.
+- PHP **8.4.29** teruji lokal (halaman utama, dashboard, Data Penduduk, Cetak Surat normal tanpa deprecation/fatal baru). Syarat aplikasi tetap PHP ^8.3, jadi PHP 8.3 dan 8.4 sama-sama didukung.
+- Impor Scan/Foto KK (OCR) teruji lokal dan berjalan lancar; sedikit pembacaan yang kurang dicatat untuk perbaikan berikutnya, pratinjau tetap wajib diperiksa sebelum simpan.
+
 ### Migrasi illuminate 12
 - Komponen Laravel naik dari 11.51.0 ke **illuminate 12.78.0** (`database`, `pagination`, `view`, dan komponen pendukungnya, termasuk komponen baru `illuminate/reflection`), ditambah `symfony/polyfill-php84` 1.43.0 dan `symfony/polyfill-php85` 1.44.0. Syarat PHP tetap ^8.3 (illuminate 12 sendiri mensyaratkan PHP ^8.2); Carbon tetap 3.17.0 dan Symfony tetap 7.4.28.
 - Tidak ada penyesuaian API yang diperlukan: perubahan tidak kompatibel illuminate 12 (konstruktor `Blueprint`/grammar database yang kini menerima `Connection`, inspeksi multi-skema, `HasUuids` UUIDv7) tidak dipakai aplikasi — `Blueprint` hanya muncul sebagai type-hint closure `Schema::create`/`Schema::table`, dan binding manual `App\View\BladeFactory` serta `db.schema`/`db.connection` dari migrasi illuminate 11 tetap berlaku apa adanya.
