@@ -1,5 +1,12 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.15 (KK Aktif Satu Definisi)
+
+1. **Satu definisi KK aktif:** Laporan Bulanan, Buku Rekapitulasi, dan dashboard kini sama-sama menghitung keluarga yang kepala keluarganya hidup/tinggal di desa pada batas bulan, bukan tiga cara berbeda seperti sebelumnya.
+2. **Bulan berjalan sama data sekarang:** KK akhir bulan berjalan persis angka dashboard saat ini.
+3. **Bulan tertutup tidak berubah:** KK awal/akhir bulan lalu dihitung menurut `tgl_lapor`; mutasi terlambat masuk bulan pelaporan dan pecah KK bulan berjalan tidak dihitung mundur ke bulan lalu.
+4. **Rekapitulasi per dusun konsisten:** Jlh KK + Anggota sama dengan jiwa awal/akhir dusun, dan rincian KK Laporan menampilkan daftar KK aktif yang sama.
+
 ### Rilis v1.2.14 (Rekapitulasi Awal/Akhir Sesuai Laporan)
 
 1. **Penduduk awal dari log terakhir:** Buku Rekapitulasi kini menghitung penduduk awal per dusun sama seperti Laporan Bulanan (log terakhir per orang sebelum bulan laporan, patokan `tgl_lapor`), bukan menjumlah seluruh baris log lama yang membuat awal/akhir jauh lebih rendah dan dusun tanpa cluster negatif.

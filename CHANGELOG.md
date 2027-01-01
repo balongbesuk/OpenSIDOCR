@@ -2,6 +2,12 @@
 
 ## 2027-01-01
 
+### KK aktif satu definisi: Laporan, Rekapitulasi, dashboard (v1.2.15)
+- Fix: angka KK Laporan Bulanan, Buku Rekapitulasi, dan dashboard kini memakai satu definisi KK aktif, yaitu keluarga yang kepala keluarganya (`nik_kepala`, `kk_level = 1`) hidup/tinggal di desa pada batas bulan. Cara lama berbeda-beda: Laporan dari `log_keluarga` menurut `tgl_peristiwa`, Rekapitulasi menghitung penduduk `kk_level = 1` hidup, dashboard menghitung keluarga berkepala hidup, sehingga tiga halaman menunjukkan tiga angka KK berbeda.
+- Fix: KK awal dan KK akhir bulan yang sudah lewat dihitung dari log terakhir kepala keluarga menurut `tgl_lapor` (bulan laporan diterima, seperti buku manual). Mutasi terlambat yang baru dilaporkan bulan berjalan masuk bulan berjalan, dan keluarga yang baru dibentuk/pecah KK bulan berjalan tidak dihitung mundur, sehingga laporan bulan yang sudah ditutup tidak berubah diam-diam.
+- Fix: KK akhir bulan berjalan memakai `status_dasar` kepala keluarga persis definisi dashboard, sehingga sama dengan data sekarang. KK akhir tidak lagi hasil penjumlahan baris mutasi `log_keluarga`, karena pecah KK, ganti kepala, dan hapus KK tidak masuk baris lahir/datang/mati/pindah/hilang.
+- Fix: KK per dusun di Rekapitulasi mengikuti definisi yang sama dan anggota keluarga adalah sisa jiwa dusun sesudah dikurangi jumlah KK, sehingga Jlh KK + Anggota sama dengan jiwa awal/akhir dusun itu. Rincian KK awal/akhir Laporan Bulanan menampilkan daftar KK aktif yang sama.
+
 ### Rekapitulasi penduduk awal/akhir disamakan Laporan Bulanan (v1.2.14)
 - Fix: Penduduk Awal Buku Rekapitulasi kini mengikuti Laporan Bulanan, yaitu log terakhir per orang sebelum bulan laporan (`tgl_lapor`), hidup bila kode lahir/datang (1/5). Cara lama menjumlah semua baris log lama sehingga log mati/pindah penduduk hasil impor tanpa log masuk terhitung minus dan awal/akhir ratusan jiwa lebih rendah dari Laporan, serta dusun tanpa cluster tampil kosong negatif.
 - Fix: penduduk tanpa dusun/cluster kini tampil sebagai baris `TIDAK DIKETAHUI` dan tetap masuk total, bukan baris kosong.

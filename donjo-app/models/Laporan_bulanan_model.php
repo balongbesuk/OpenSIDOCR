@@ -126,6 +126,118 @@ class Laporan_bulanan_model extends MY_Model
     }
 
     /**
+     * Satu definisi KK aktif untuk Laporan Bulanan, Buku Rekapitulasi, dan
+     * dashboard: keluarga (tweb_keluarga) yang kepala keluarganya
+     * (nik_kepala, kk_level = 1) hidup/tinggal di desa pada batas bulan.
+     *
+     * Bulan yang sudah lewat dihitung dari log terakhir kepala keluarga
+     * sebelum batas bulan menurut tgl_lapor (bulan laporan diterima, seperti
+     * buku manual), hidup bila kode lahir/datang (1/5). Mutasi terlambat
+     * yang baru dilaporkan bulan berjalan masuk bulan berjalan, sehingga
+     * bulan yang sudah ditutup tidak berubah diam-diam.
+     *
+     * Keluarga yang baru dibentuk (mis. pecah KK) bulan berjalan tidak
+     * dihitung mundur ke bulan lalu: pada batas masa lalu keluarga harus
+     * sudah terdaftar sebelum batas itu (tgl_daftar/log keluarga awal).
+     *
+     * Bulan berjalan memakai status_dasar kepala keluarga, persis definisi
+     * dashboard (Keluarga::status()), sehingga angka akhir bulan berjalan
+     * sama dengan data sekarang di dashboard.
+     *
+     * @param string|null $batas_ym batas eksklusif 'YYYY-MM'; null = sekarang
+     */
+    private function kk_aktif_sql($batas_ym = null)
+    {
+        $configId = (int) identitas('id');
+
+        $sql = "SELECT p.*, k.id AS kk_id, k.no_kk,
+                    coalesce(nullif(a.dusun, ''), 'TIDAK DIKETAHUI') AS dusun_kk
+                FROM tweb_keluarga k
+                JOIN tweb_penduduk p ON p.id = k.nik_kepala AND p.kk_level = 1
+                LEFT JOIN tweb_wil_clusterdesa a ON coalesce(k.id_cluster, p.id_cluster) = a.id";
+
+        if ($batas_ym === null) {
+            $sql .= " WHERE k.config_id = {$configId} AND p.status_dasar = 1";
+        } else {
+            $sql .= " JOIN (
+                        SELECT MAX(id) max_id, id_pend
+                        FROM log_penduduk
+                        WHERE config_id = {$configId}
+                          AND DATE_FORMAT(tgl_lapor, '%Y-%m') < '{$batas_ym}'
+                        GROUP BY id_pend
+                      ) log_max ON log_max.id_pend = p.id
+                      JOIN log_penduduk l ON l.id = log_max.max_id AND l.kode_peristiwa IN (1, 5)
+                      WHERE k.config_id = {$configId}
+                        AND (k.tgl_daftar IS NULL OR k.tgl_daftar < '{$batas_ym}-01'
+                             OR EXISTS (
+                                SELECT 1 FROM log_keluarga lk
+                                LEFT JOIN log_penduduk lp ON lp.id = lk.id_log_penduduk
+                                WHERE lk.id_kk = k.id AND lk.id_peristiwa IN (1, 5, 12)
+                                  AND DATE_FORMAT(coalesce(lp.tgl_lapor, lk.tgl_peristiwa), '%Y-%m') < '{$batas_ym}'
+                             ))";
+        }
+
+        return $sql;
+    }
+
+    private function kk_aktif($batas_ym = null)
+    {
+        $row = $this->db
+            ->select('COUNT(*) AS KK')
+            ->select('SUM(CASE WHEN sex = 1 THEN 1 ELSE 0 END) AS KK_L')
+            ->select('SUM(CASE WHEN sex = 2 THEN 1 ELSE 0 END) AS KK_P')
+            ->from('(' . $this->kk_aktif_sql($batas_ym) . ') AS kk_aktif')
+            ->get()
+            ->row_array();
+
+        return [
+            'KK'   => (int) ($row['KK'] ?? 0),
+            'KK_L' => (int) ($row['KK_L'] ?? 0),
+            'KK_P' => (int) ($row['KK_P'] ?? 0),
+        ];
+    }
+
+    private function kk_aktif_per_dusun($batas_ym = null)
+    {
+        $rows = $this->db
+            ->select('dusun_kk AS DUSUN, COUNT(*) AS JML')
+            ->from('(' . $this->kk_aktif_sql($batas_ym) . ') AS kk_aktif')
+            ->group_by('dusun_kk')
+            ->get()
+            ->result_array();
+
+        $per_dusun = [];
+        foreach ($rows as $row) {
+            $per_dusun[$row['DUSUN']] = (int) $row['JML'];
+        }
+
+        return $per_dusun;
+    }
+
+    private function kk_aktif_list($batas_ym, $tipe)
+    {
+        $this->db->select('*')->from('(' . $this->kk_aktif_sql($batas_ym) . ') AS kk_aktif');
+        $this->rincian_dasar($tipe);
+
+        return $this->db->get()->result_array();
+    }
+
+    // Batas akhir bulan laporan: null (sekarang) untuk bulan berjalan,
+    // awal bulan berikutnya untuk bulan yang sudah lewat.
+    private function batas_akhir_kk($bln, $thn)
+    {
+        $dipilih = sprintf('%04d-%02d', (int) $thn, (int) $bln);
+        if ($dipilih >= date('Y-m')) {
+            return null;
+        }
+        $berikut = ((int) $bln === 12)
+            ? sprintf('%04d-01', (int) $thn + 1)
+            : sprintf('%04d-%02d', (int) $thn, (int) $bln + 1);
+
+        return $berikut;
+    }
+
+    /**
      * KETERANGAN kode_peristiwa di log_penduduk
      * 1 = insert penduduk baru dengan status lahir
      * 2 = penduduk mati
@@ -143,7 +255,6 @@ class Laporan_bulanan_model extends MY_Model
         if ($rincian && $tipe) {
             return $this->rincian_awal($tipe);
         }
-        $configId = identitas('id');
         $bln      = $this->session->bulanku;
         $thn      = $this->session->tahunku;
         $pad_bln  = str_pad($bln, 2, '0', STR_PAD_LEFT); // Untuk membandingkan dengan tgl mysql
@@ -176,48 +287,20 @@ class Laporan_bulanan_model extends MY_Model
             ->get()
             ->row_array();
 
-        // Perubahan keluarga sebelum bulan laporan
-        $keluarga_mutasi_sql = $this->config_id('l')
-            ->select('p.*, l.id_peristiwa')
-            ->from('log_keluarga l')
-            // Ambil log yg terakhir saja
-            ->join("(
-                select max(id) id from log_keluarga where id_kk IS NOT NULL and config_id = {$configId} and tgl_peristiwa < '{$thn}-{$pad_bln}-01'  group by id_kk
-            ) log_max_keluarga", 'log_max_keluarga.id = l.id')
-            ->join('tweb_keluarga k', 'k.id = l.id_kk')
-            // Ambil log yg terakhir saja
-            ->join("(
-                SELECT    MAX(id) max_id, id_pend
-                FROM      log_penduduk
-                where DATE_FORMAT(tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}'
-                and config_id = {$configId}
-                GROUP BY  id_pend
-            ) log_max", 'log_max.id_pend = k.nik_kepala')
-            ->join('log_penduduk lp', 'log_max.max_id = lp.id and lp.kode_peristiwa not in (2, 3, 4) ')
-            ->join('tweb_penduduk p', 'p.id = lp.id_pend and p.kk_level = 1')
-            ->where("l.tgl_peristiwa < '{$thn}-{$pad_bln}-01'")
-            ->where('l.id_peristiwa not in (2,3,4)')
-            ->get_compiled_select();
-
-        $keluarga_mutasi = $this->db
-            ->select('sum(case when id_peristiwa in (1, 5, 12) then 1 else 0 end) AS KK_PLUS')
-            ->select('sum(case when sex = 1 and id_peristiwa in (1, 5, 12) then 1 else 0 end) AS KK_L_PLUS')
-            ->select('sum(case when sex = 2 and id_peristiwa in (1, 5, 12) then 1 else 0 end) AS KK_P_PLUS')
-            ->select('sum(case when id_peristiwa in (2, 3, 4) then 1 else 0 end) AS KK_MINUS')
-            ->select('sum(case when sex = 1 and id_peristiwa in (2, 3, 4) then 1 else 0 end) AS KK_L_MINUS')
-            ->select('sum(case when sex = 2 and id_peristiwa in (2, 3, 4) then 1 else 0 end) AS KK_P_MINUS')
-            ->from("({$keluarga_mutasi_sql}) as m")
-            ->get()
-            ->row_array();
-
-        $penduduk_mutasi = array_merge($penduduk_mutasi, $keluarga_mutasi);
+        // KK awal: definisi KK aktif yang sama dengan Rekapitulasi dan
+        // dashboard, pada batas awal bulan laporan. Cara lama memakai
+        // log_keluarga menurut tgl_peristiwa sehingga angkanya berbeda dari
+        // Rekapitulasi (kepala keluarga hidup) dan dashboard (keluarga
+        // berkepala hidup), dan laporan terlambat mengubah bulan lalu.
+        $kk_awal = $this->kk_aktif("{$thn}-{$pad_bln}");
 
         $data     = [];
-        $kategori = ['WNI_L', 'WNI_P', 'WNA_L', 'WNA_P', 'KK', 'KK_L', 'KK_P'];
+        $kategori = ['WNI_L', 'WNI_P', 'WNA_L', 'WNA_P'];
 
         foreach ($kategori as $k) {
             $data[$k] = $penduduk_mutasi[$k . '_PLUS'] - $penduduk_mutasi[$k . '_MINUS'];
         }
+        $data = array_merge($data, $kk_awal);
         $data['tahun'] = $thn;
         $data['bulan'] = $bln;
 
@@ -233,6 +316,10 @@ class Laporan_bulanan_model extends MY_Model
         $bln      = $this->session->bulanku;
         $thn      = $this->session->tahunku;
         $pad_bln  = str_pad($bln, 2, '0', STR_PAD_LEFT); // Untuk membandingkan dengan tgl mysql
+
+        if (in_array($tipe, $keluarga)) {
+            return $this->kk_aktif_list("{$thn}-{$pad_bln}", $tipe);
+        }
 
         switch (true) {
             case in_array($tipe, $penduduk):
@@ -345,6 +432,10 @@ class Laporan_bulanan_model extends MY_Model
         $thn      = $this->session->tahunku;
         $pad_bln  = str_pad($bln, 2, '0', STR_PAD_LEFT); // Untuk membandingkan dengan tgl mysql
 
+        if (in_array($tipe, $keluarga)) {
+            return $this->kk_aktif_list($this->batas_akhir_kk($bln, $thn), $tipe);
+        }
+
         switch (true) {
             case in_array($tipe, $penduduk):
                 // Perubahan penduduk sebelum bulan laporan
@@ -423,11 +514,18 @@ class Laporan_bulanan_model extends MY_Model
         }
 
         $data     = [];
-        $kategori = ['WNI_L', 'WNI_P', 'WNA_L', 'WNA_P', 'KK', 'KK_L', 'KK_P'];
+        $kategori = ['WNI_L', 'WNI_P', 'WNA_L', 'WNA_P'];
 
         foreach ($kategori as $k) {
             $data[$k] = $this->awal[$k] + $this->lahir[$k] + $this->datang[$k] - $this->mati[$k] - $this->pindah[$k] - $this->hilang[$k];
         }
+
+        // KK akhir bukan hasil penjumlahan baris mutasi log_keluarga (pecah
+        // KK, ganti kepala, dan hapus KK tidak masuk baris lahir/datang/
+        // mati/pindah/hilang), melainkan KK aktif pada batas akhir bulan
+        // dengan definisi yang sama seperti KK awal, Rekapitulasi, dan
+        // dashboard. Bulan berjalan sama persis dengan dashboard sekarang.
+        $data = array_merge($data, $this->kk_aktif($this->batas_akhir_kk($this->session->bulanku, $this->session->tahunku)));
         $data['tahun'] = $this->session->bulanku;
         $data['bulan'] = $this->session->tahunku;
 
@@ -740,12 +838,43 @@ class Laporan_bulanan_model extends MY_Model
 
         //Set Penduduk Akhir
         foreach ($data as $key => $value) {
-            $data[$key]['WNI_L_AKHIR']      = $value['WNI_L_AWAL'] + $value['WNI_L_TAMBAH_LAHIR'] + $value['WNI_L_TAMBAH_MASUK'] - $value['WNI_L_KURANG_MATI'] - $value['WNI_L_KURANG_KELUAR'];
-            $data[$key]['WNI_P_AKHIR']      = $value['WNI_P_AWAL'] + $value['WNI_P_TAMBAH_LAHIR'] + $value['WNI_P_TAMBAH_MASUK'] - $value['WNI_P_KURANG_MATI'] - $value['WNI_P_KURANG_KELUAR'];
-            $data[$key]['WNA_L_AKHIR']      = $value['WNA_L_AWAL'] + $value['WNA_L_TAMBAH_LAHIR'] + $value['WNA_L_TAMBAH_MASUK'] - $value['WNA_L_KURANG_MATI'] - $value['WNA_L_KURANG_KELUAR'];
-            $data[$key]['WNA_P_AKHIR']      = $value['WNA_P_AWAL'] + $value['WNA_P_TAMBAH_LAHIR'] + $value['WNA_P_TAMBAH_MASUK'] - $value['WNA_P_KURANG_MATI'] - $value['WNA_P_KURANG_KELUAR'];
-            $data[$key]['KK_AKHIR_JML']     = $value['KK_JLH'] + $value['KK_MASUK_JLH'];
-            $data[$key]['KK_AKHIR_ANG_KEL'] = $value['KK_ANG_KEL'] + $value['KK_MASUK_ANG_KEL'];
+            $data[$key]['WNI_L_AKHIR'] = $value['WNI_L_AWAL'] + $value['WNI_L_TAMBAH_LAHIR'] + $value['WNI_L_TAMBAH_MASUK'] - $value['WNI_L_KURANG_MATI'] - $value['WNI_L_KURANG_KELUAR'];
+            $data[$key]['WNI_P_AKHIR'] = $value['WNI_P_AWAL'] + $value['WNI_P_TAMBAH_LAHIR'] + $value['WNI_P_TAMBAH_MASUK'] - $value['WNI_P_KURANG_MATI'] - $value['WNI_P_KURANG_KELUAR'];
+            $data[$key]['WNA_L_AKHIR'] = $value['WNA_L_AWAL'] + $value['WNA_L_TAMBAH_LAHIR'] + $value['WNA_L_TAMBAH_MASUK'] - $value['WNA_L_KURANG_MATI'] - $value['WNA_L_KURANG_KELUAR'];
+            $data[$key]['WNA_P_AKHIR'] = $value['WNA_P_AWAL'] + $value['WNA_P_TAMBAH_LAHIR'] + $value['WNA_P_TAMBAH_MASUK'] - $value['WNA_P_KURANG_MATI'] - $value['WNA_P_KURANG_KELUAR'];
+        }
+
+        // KK per dusun memakai definisi KK aktif yang sama dengan Laporan
+        // Bulanan dan dashboard (keluarga berkepala hidup pada batas bulan),
+        // bukan jumlah penduduk kk_level = 1 yang bisa berbeda dari jumlah
+        // keluarga sebenarnya. Anggota keluarga adalah sisa jiwa dusun itu
+        // sesudah dikurangi jumlah KK, sehingga Jlh KK + Anggota = jiwa.
+        $bln       = $this->session->filter_bulan ?: date('m');
+        $thn       = $this->session->filter_tahun ?: date('Y');
+        $pad_bln   = str_pad($bln, 2, '0', STR_PAD_LEFT);
+        $kk_awal   = $this->kk_aktif_per_dusun("{$thn}-{$pad_bln}");
+        $kk_akhir  = $this->kk_aktif_per_dusun($this->batas_akhir_kk($bln, $thn));
+        $cari      = $this->session->cari;
+        $dusun_ada = array_column($data, 'DUSUN');
+
+        foreach (array_unique(array_merge(array_keys($kk_awal), array_keys($kk_akhir))) as $dusun) {
+            if (in_array($dusun, $dusun_ada) || ($cari && stripos($dusun, $cari) === false)) {
+                continue;
+            }
+            $kunci          = array_keys($data[0] ?? array_fill_keys(['DUSUN', 'WNI_L_AWAL', 'WNI_P_AWAL', 'WNA_L_AWAL', 'WNA_P_AWAL', 'WNI_L_TAMBAH_LAHIR', 'WNI_P_TAMBAH_LAHIR', 'WNA_L_TAMBAH_LAHIR', 'WNA_P_TAMBAH_LAHIR', 'WNI_L_TAMBAH_MASUK', 'WNI_P_TAMBAH_MASUK', 'WNA_L_TAMBAH_MASUK', 'WNA_P_TAMBAH_MASUK', 'WNI_L_KURANG_MATI', 'WNI_P_KURANG_MATI', 'WNA_L_KURANG_MATI', 'WNA_P_KURANG_MATI', 'WNI_L_KURANG_KELUAR', 'WNI_P_KURANG_KELUAR', 'WNA_L_KURANG_KELUAR', 'WNA_P_KURANG_KELUAR', 'KK_JLH', 'KK_ANG_KEL', 'KK_MASUK_JLH', 'KK_MASUK_ANG_KEL', 'WNI_L_AKHIR', 'WNI_P_AKHIR', 'WNA_L_AKHIR', 'WNA_P_AKHIR', 'KK_AKHIR_JML', 'KK_AKHIR_ANG_KEL'], 0));
+            $baris          = array_fill_keys($kunci, 0);
+            $baris['DUSUN'] = $dusun;
+            $data[]         = $baris;
+        }
+
+        foreach ($data as $key => $value) {
+            $jiwa_awal  = $value['WNI_L_AWAL'] + $value['WNI_P_AWAL'] + $value['WNA_L_AWAL'] + $value['WNA_P_AWAL'];
+            $jiwa_akhir = $value['WNI_L_AKHIR'] + $value['WNI_P_AKHIR'] + $value['WNA_L_AKHIR'] + $value['WNA_P_AKHIR'];
+
+            $data[$key]['KK_JLH']           = $kk_awal[$value['DUSUN']] ?? 0;
+            $data[$key]['KK_ANG_KEL']       = $jiwa_awal - $data[$key]['KK_JLH'];
+            $data[$key]['KK_AKHIR_JML']     = $kk_akhir[$value['DUSUN']] ?? 0;
+            $data[$key]['KK_AKHIR_ANG_KEL'] = $jiwa_akhir - $data[$key]['KK_AKHIR_JML'];
         }
 
         return $data;
