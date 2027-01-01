@@ -2,6 +2,9 @@
 
 ## 2027-01-01
 
+### Atribusi KK per dusun satu definisi (v1.2.19)
+- Fix: KK per dusun/RW/RT di Data Wilayah, Buku Rekapitulasi/Laporan, dan filter dusun daftar Keluarga kini memakai cluster kepala keluarga lebih dulu (`coalesce(p.id_cluster, k.id_cluster)`), sama dengan atribusi jiwa per wilayah yang memakai cluster penduduk. Sebelumnya KK memakai cluster keluarga lebih dulu, sehingga KK yang cluster keluarganya berbeda dusun dari cluster kepala keluarganya bergeser antar dusun antara halaman (total tetap sama, rincian dusun selisih). Jiwa Rekapitulasi juga memakai cluster penduduk lebih dulu agar selaras jiwa Data Wilayah.
+
 ### Edit artikel grup buatan sendiri dan KK Data Wilayah (v1.2.18)
 - Fix: grup buatan sendiri (termasuk grup baru bernama Kontributor) kini bisa menyimpan edit artikelnya sendiri. Filter kepemilikan `a.id_user` sebelumnya bocor ke query `old_artikel` tanpa alias `a`, memicu error DB 1054 yang diubah handler menjadi redirect login periksa data; filter kini dipasang tepat sebelum UPDATE beralias `a`, termasuk jalur kunci/buka artikel.
 - Fix: jumlah KK Data Wilayah (dusun/RW/RT/total) kini memakai definisi KK aktif yang sama dengan Laporan/Rekapitulasi: kepala hidup `kk_level = 1`, anggota KK itu sendiri (`p.id_kk = k.id`), config sama, dan atribusi cluster keluarga didahulukan (`coalesce(k.id_cluster, p.id_cluster)`). KK lama yang kepalanya sudah tercatat di KK lain tidak lagi terhitung ganda di wilayah.

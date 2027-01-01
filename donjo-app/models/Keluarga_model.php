@@ -208,7 +208,7 @@ class Keluarga_model extends MY_Model
         $this->config_id('u')
             ->from('tweb_keluarga u')
             ->join('tweb_penduduk t', 'u.nik_kepala = t.id', 'left')
-            ->join('tweb_wil_clusterdesa c', 'u.id_cluster = c.id', 'left');
+            ->join('tweb_wil_clusterdesa c', 'coalesce(t.id_cluster, u.id_cluster) = c.id', 'left'); // dusun KK mengikuti cluster kepala keluarga, sama Wilayah/Rekapitulasi
 
         if ($this->session->bantuan_keluarga) {
             $this->bantuan_keluarga_sql();

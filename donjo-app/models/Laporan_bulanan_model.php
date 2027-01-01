@@ -154,7 +154,7 @@ class Laporan_bulanan_model extends MY_Model
                     coalesce(nullif(a.dusun, ''), 'TIDAK DIKETAHUI') AS dusun_kk
                 FROM tweb_keluarga k
                 JOIN tweb_penduduk p ON p.id = k.nik_kepala AND p.kk_level = 1 AND p.id_kk = k.id
-                LEFT JOIN tweb_wil_clusterdesa a ON coalesce(k.id_cluster, p.id_cluster) = a.id";
+                LEFT JOIN tweb_wil_clusterdesa a ON coalesce(p.id_cluster, k.id_cluster) = a.id";
 
         if ($batas_ym === null) {
             $sql .= " WHERE k.config_id = {$configId} AND p.status_dasar = 1";
@@ -960,7 +960,7 @@ class Laporan_bulanan_model extends MY_Model
             ->from('log_penduduk l')
             ->join('tweb_penduduk p', 'l.id_pend = p.id')
             ->join('tweb_keluarga d', 'p.id_kk = d.id', 'left')
-            ->join('tweb_wil_clusterdesa a', 'coalesce(d.id_cluster, p.id_cluster) = a.id', 'left')
+            ->join('tweb_wil_clusterdesa a', 'coalesce(p.id_cluster, d.id_cluster) = a.id', 'left')
             // Penduduk awal mengikuti Laporan Bulanan: log terakhir per orang
             // sebelum bulan laporan (tgl_lapor), hidup bila kode 1/5. Menjumlah
             // semua baris log lama membuat awal/akhir jauh lebih rendah karena

@@ -105,7 +105,7 @@ class Wilayah_model extends MY_Model
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun)) AS jumlah_warga,
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.sex = 1) AS jumlah_warga_l,
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.sex = 2) AS jumlah_warga_p,
-		(SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id  WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk";
+		(SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id  WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk";
         $sql = $select_sql . $this->list_data_sql($pakai_cari);
         $sql .= 'ORDER BY`u`.`urut` ASC';
         $sql .= $paging_sql;
@@ -200,9 +200,9 @@ class Wilayah_model extends MY_Model
     {
         $this->db
             ->select('(CASE
-				WHEN ' . $this->case_dusun . ' THEN (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa WHERE config_id = w.config_id AND dusun = w.dusun) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = w.config_id)
-				WHEN ' . $this->case_rw . ' THEN (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa WHERE config_id = w.config_id AND dusun = w.dusun and rw = w.rw) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = w.config_id)
-				WHEN ' . $this->case_rt . ' THEN (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id WHERE coalesce(k.id_cluster, p.id_cluster) = w.id AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = w.config_id)
+				WHEN ' . $this->case_dusun . ' THEN (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa WHERE config_id = w.config_id AND dusun = w.dusun) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = w.config_id)
+				WHEN ' . $this->case_rw . ' THEN (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa WHERE config_id = w.config_id AND dusun = w.dusun and rw = w.rw) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = w.config_id)
+				WHEN ' . $this->case_rt . ' THEN (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id WHERE coalesce(p.id_cluster, k.id_cluster) = w.id AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = w.config_id)
 				END) AS jumlah_kk ');
     }
 
@@ -349,7 +349,7 @@ class Wilayah_model extends MY_Model
         (SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw)) AS jumlah_warga,
         (SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw) AND p.sex = 1) AS jumlah_warga_l,
         (SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw) AND p.sex = 2) AS jumlah_warga_p,
-        (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id  WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk";
+        (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id  WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk";
 
         $this->config_id('u')
             ->select($select_sql)
@@ -455,7 +455,7 @@ class Wilayah_model extends MY_Model
         (SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt)) AS jumlah_warga,
         (SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.sex = 1) AS jumlah_warga_l,
         (SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.sex = 2) AS jumlah_warga_p,
-        (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id  WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk';
+        (SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id  WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk';
 
         $this->db
             ->select($select_sql)
@@ -605,7 +605,7 @@ class Wilayah_model extends MY_Model
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id)) AS total_warga,
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id) AND p.sex = 1) AS total_warga_l,
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id) AND p.sex = 2) AS total_warga_p,
-		(SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS total_kk
+		(SELECT COUNT(k.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS total_kk
 		FROM tweb_wil_clusterdesa u
 		LEFT JOIN penduduk_hidup a ON u.id_kepala = a.id WHERE u.rt = '0' AND u.rw = '0' AND u.config_id = '" . identitas('id') . "' limit 1";
         $query = $this->db->query($sql);
@@ -622,7 +622,7 @@ class Wilayah_model extends MY_Model
 				(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw )) AS jumlah_warga,
 				(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw) AND p.sex = 1) AS jumlah_warga_l,
 				(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw) AND p.sex = 2) AS jumlah_warga_p,
-				(SELECT COUNT(k.id) FROM  keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id   WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND dusun = u.dusun AND c.rw = u.rw) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk
+				(SELECT COUNT(k.id) FROM  keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id   WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND dusun = u.dusun AND c.rw = u.rw) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk
 				FROM tweb_wil_clusterdesa u
 				LEFT JOIN penduduk_hidup a ON u.id_kepala = a.id
 				WHERE u.rt = '0' AND u.rw <> '0' AND u.dusun = '{$dusun}'  AND u.config_id = '" . identitas('id') . "') AS x ";
@@ -639,7 +639,7 @@ class Wilayah_model extends MY_Model
 					(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt)) AS jumlah_warga,
 					(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.sex = 1) AS jumlah_warga_l,
 					(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.sex = 2) AS jumlah_warga_p,
-					(SELECT COUNT(k.id) FROM  keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id WHERE coalesce(k.id_cluster, p.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk
+					(SELECT COUNT(k.id) FROM  keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala=p.id WHERE coalesce(p.id_cluster, k.id_cluster) IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun AND c.rw = u.rw AND rt = u.rt) AND p.kk_level = 1 AND p.id_kk = k.id AND k.config_id = u.config_id) AS jumlah_kk
 					FROM tweb_wil_clusterdesa u
 					LEFT JOIN penduduk_hidup a ON u.id_kepala = a.id
 					WHERE u.rt <> '0' AND u.rt <> '-' AND u.rw = '{$rw}' AND u.dusun = '{$dusun}'  AND u.config_id = '" . identitas('id') . "') AS x  ";

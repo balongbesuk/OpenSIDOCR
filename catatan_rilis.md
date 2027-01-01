@@ -1,5 +1,9 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.19 (Atribusi KK Per Dusun)
+
+1. **KK per dusun selaras semua halaman:** Data Wilayah, Rekapitulasi/Laporan, dan filter Keluarga memakai cluster kepala keluarga, sama dengan jiwa per wilayah; tidak ada lagi KK bergeser antar dusun antar halaman.
+
 ### Rilis v1.2.18 (Edit Artikel & KK Wilayah)
 
 1. **Edit artikel grup buatan sendiri bisa disimpan:** tidak lagi terlempar ke login periksa data.
