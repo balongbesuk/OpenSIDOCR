@@ -424,13 +424,15 @@ class Web_artikel_model extends MY_Model
 
         $data['slug'] = unique_slug('artikel', $data['judul'], $id);
 
-        $this->group_akses();
-
         if ($cat == AGENDA) {
+            $this->group_akses();
             $outp = $this->update_agenda($id, $data);
         } else {
+            // group_akses() memakai alias a; jalankan sesudah query old_artikel tanpa alias
+            // agar filter a.id_user tidak bocor ke SELECT (error 1054 -> terlempar login periksa).
             $old_artikel = $this->db->select('enabled')->where('id', $id)->get('artikel')->row_array();
 
+            $this->group_akses();
             $outp = $this->config_id()->where('a.id', $id)->update('artikel a', $data);
 
             if ($outp && $old_artikel && $old_artikel['enabled'] != 1 && isset($data['enabled']) && $data['enabled'] == 1) {
@@ -525,10 +527,9 @@ class Web_artikel_model extends MY_Model
 
     public function artikel_lock($id = 0, $val = 1)
     {
-        $this->group_akses();
-
         $old_artikel = $this->db->select('enabled')->where('id', $id)->get('artikel')->row_array();
 
+        $this->group_akses();
         $outp = $this->config_id()->where('id', $id)->update('artikel a', ['a.enabled' => $val]);
 
         if ($outp && $old_artikel && $old_artikel['enabled'] != 1 && $val == 1) {

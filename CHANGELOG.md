@@ -2,6 +2,10 @@
 
 ## 2027-01-01
 
+### Edit artikel grup buatan sendiri dan KK Data Wilayah (v1.2.18)
+- Fix: grup buatan sendiri (termasuk grup baru bernama Kontributor) kini bisa menyimpan edit artikelnya sendiri. Filter kepemilikan `a.id_user` sebelumnya bocor ke query `old_artikel` tanpa alias `a`, memicu error DB 1054 yang diubah handler menjadi redirect login periksa data; filter kini dipasang tepat sebelum UPDATE beralias `a`, termasuk jalur kunci/buka artikel.
+- Fix: jumlah KK Data Wilayah (dusun/RW/RT/total) kini memakai definisi KK aktif yang sama dengan Laporan/Rekapitulasi: kepala hidup `kk_level = 1`, anggota KK itu sendiri (`p.id_kk = k.id`), config sama, dan atribusi cluster keluarga didahulukan (`coalesce(k.id_cluster, p.id_cluster)`). KK lama yang kepalanya sudah tercatat di KK lain tidak lagi terhitung ganda di wilayah.
+
 ### Artikel grup baru dan data wilayah publik (v1.2.17)
 - Fix: hak baca/ubah/hapus submodul yang berbagi controller (artikel `web/clear`, slider `web/slider`) kini digabung OR per controller, bukan baris pertama saja, sehingga hak ubah artikel grup buatan sendiri tidak tertutup submodul lain.
 - Fix: simpan grup tidak lagi warning undefined key akses untuk modul induk tanpa checkbox.

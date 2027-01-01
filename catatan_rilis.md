@@ -1,5 +1,10 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.18 (Edit Artikel & KK Wilayah)
+
+1. **Edit artikel grup buatan sendiri bisa disimpan:** tidak lagi terlempar ke login periksa data.
+2. **KK Data Wilayah selaras Rekapitulasi:** kepala yang sudah pindah KK tidak terhitung ganda.
+
 ### Rilis v1.2.17 (Artikel Grup Baru & Data Wilayah)
 
 1. **Hak ubah artikel grup baru berlaku:** hak submodul se-controller digabung, tidak tertutup slider/induk Admin Web.
