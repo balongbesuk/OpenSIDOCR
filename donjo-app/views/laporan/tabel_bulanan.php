@@ -140,6 +140,15 @@
 			</tr>
 			<tr>
 				<td class="no_urut">7</td>
+				<td colspan="2">Penyesuaian KK (pecah/ganti kepala/hapus/koreksi)</td>
+				<td class="bilangan">-</td><td class="bilangan">-</td><td class="bilangan">-</td><td class="bilangan">-</td>
+				<td class="bilangan">-</td><td class="bilangan">-</td><td class="bilangan">-</td>
+				<td class="bilangan"><?= show_zero_as($penduduk_akhir['KK_L_PENYESUAIAN'] ?? 0, '-') ?></td>
+				<td class="bilangan"><?= show_zero_as($penduduk_akhir['KK_P_PENYESUAIAN'] ?? 0, '-') ?></td>
+				<td class="bilangan"><?= show_zero_as($penduduk_akhir['KK_PENYESUAIAN'] ?? 0, '-') ?></td>
+			</tr>
+			<tr>
+				<td class="no_urut">8</td>
 				<td colspan="2">Penduduk/Keluarga akhir bulan ini</td>
 				<!-- Butuh informasi mengenai hal ini
 				<td class="bilangan"><?= show_zero_as($penduduk_akhir['WNI_L'], '-') ?></td>

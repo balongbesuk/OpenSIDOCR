@@ -2,6 +2,14 @@
 
 ## 2027-01-01
 
+### Anomali laporan: Induk, KK kosong/sementara, penyesuaian KK, Rentan, dashboard historis (v1.2.16)
+- Fix: Buku Induk Penduduk hanya penduduk hidup (`status_dasar = 1`); penduduk hilang tidak lagi ikut total induk, sehingga sama dengan Penduduk/Dashboard. Peristiwa hilang tetap tercatat di Log/Buku Mutasi.
+- Fix: KK aktif mensyaratkan kepala keluarga adalah anggota KK itu sendiri (`id_kk` sama), di Laporan/Rekapitulasi, daftar Keluarga, dan dashboard, sehingga satu orang tidak terhitung kepala dua KK dan statistik Hubungan KK selaras jumlah KK.
+- Fix: kategori Keluarga didefinisikan tegas: KK Kosong = tidak ada anggota hidup; KK Hilang/Pindah/Mati = kepala tidak hidup tetapi masih ada anggota hidup; No. KK Sementara = subset KK aktif bernomor sementara (0 + kode desa + urut), bukan kategori terpisah yang dijumlahkan.
+- Fix: Laporan Bulanan menambah baris Penyesuaian KK (pecah/ganti kepala/hapus/koreksi) sebesar selisih KK aktif akhir terhadap hitungan baris mutasi, sehingga aritmetika awal + lahir + datang - mati - pindah - hilang + penyesuaian = akhir selalu klop.
+- Fix: Laporan Kelompok Rentan kolom L/P kini berlabel Jiwa (isinya jiwa, bukan KK), bayi dihitung umur tepat 0 tahun (tanggal lahir masa depan tidak ikut), dan lansia 60 tahun ke atas, selaras Statistik Umur; berlaku tampilan, cetak, dan Excel.
+- Fix: grafik dashboard historis KK per bulan/tahun memakai definisi KK aktif yang sama dengan Laporan/Rekapitulasi pada akhir periode itu, bukan hitung mundur `log_keluarga` menurut `tgl_peristiwa`.
+
 ### KK aktif satu definisi: Laporan, Rekapitulasi, dashboard (v1.2.15)
 - Fix: angka KK Laporan Bulanan, Buku Rekapitulasi, dan dashboard kini memakai satu definisi KK aktif, yaitu keluarga yang kepala keluarganya (`nik_kepala`, `kk_level = 1`) hidup/tinggal di desa pada batas bulan. Cara lama berbeda-beda: Laporan dari `log_keluarga` menurut `tgl_peristiwa`, Rekapitulasi menghitung penduduk `kk_level = 1` hidup, dashboard menghitung keluarga berkepala hidup, sehingga tiga halaman menunjukkan tiga angka KK berbeda.
 - Fix: KK awal dan KK akhir bulan yang sudah lewat dihitung dari log terakhir kepala keluarga menurut `tgl_lapor` (bulan laporan diterima, seperti buku manual). Mutasi terlambat yang baru dilaporkan bulan berjalan masuk bulan berjalan, dan keluarga yang baru dibentuk/pecah KK bulan berjalan tidak dihitung mundur, sehingga laporan bulan yang sudah ditutup tidak berubah diam-diam.

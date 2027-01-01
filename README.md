@@ -80,7 +80,7 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 ---
 
 ## 🛠️ Versi Rilis & Spesifikasi Lingkungan
-- **Versi Rilis**: **v1.2.15** ([Lihat Catatan Rilis Lengkap](catatan_rilis.md))
+- **Versi Rilis**: **v1.2.16** ([Lihat Catatan Rilis Lengkap](catatan_rilis.md))
 - **Versi Basis**: **OpenSID v2403.0.0**
 - **Framework**: CodeIgniter 3 + komponen Laravel (illuminate) 12.78.0 (database/pagination/view), Carbon 3.17.0
 - **Lingkungan PHP**: **PHP 8.3+** (teruji 8.3 dan 8.4.29)

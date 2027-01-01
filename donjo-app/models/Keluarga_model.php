@@ -78,21 +78,27 @@ class Keluarga_model extends MY_Model
             return;
         }
 
+        // Definisi kategori (tidak semua saling lepas):
+        // 1 KK Aktif: kepala hidup, kk_level=1, dan anggota KK itu sendiri.
+        // 2 KK Hilang/Pindah/Mati: kepala tidak hidup, masih ada anggota hidup.
+        // 3 KK Kosong: tidak ada anggota hidup sama sekali.
+        // 4 No. KK Sementara: subset KK aktif yang nomornya sementara
+        //   (format 0 + kode desa + urut), bukan kategori terpisah.
+        $ada_anggota_hidup = 'EXISTS (SELECT 1 FROM tweb_penduduk pa WHERE pa.id_kk = u.id AND pa.status_dasar = 1 AND pa.config_id = u.config_id)';
         if ($value == '1') {
             $this->db
                 ->where('t.status_dasar', 1)
-                ->where('t.kk_level', 1);
+                ->where('t.kk_level', 1)
+                ->where('t.id_kk = u.id');
         } elseif ($value == '2') {
-            $this->db->where('t.status_dasar <>', 1);
-        } elseif ($value == '3') {
             $this->db
-                ->group_start()
-                ->where('t.status_dasar IS NULL')
-                ->or_where(' t.kk_level <>', 1)
-                ->group_end();
+                ->where('t.status_dasar <>', 1)
+                ->where($ada_anggota_hidup);
+        } elseif ($value == '3') {
+            $this->db->where('NOT ' . $ada_anggota_hidup);
         } elseif ($value == '4') {
             $this->db
-                ->like('u.no_kk', '0', 'after');
+                ->like('u.no_kk', '0' . identitas()->kode_desa, 'after');
         }
     }
 

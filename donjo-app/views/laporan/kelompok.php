@@ -114,7 +114,7 @@
 
 											<th rowspan="2" class="text-center">RT</th>
 
-											<th colspan="2" class="text-center">KK</th>
+											<th colspan="2" class="text-center">Jiwa</th>
 
 											<th colspan="6" class="text-center">Kondisi dan Kelompok Umur</th>
 
@@ -142,7 +142,7 @@
 
 											<th class="text-center">16-18 Tahun</th>
 
-											<th class="text-center">Diatas 60 Tahun</th>
+											<th class="text-center">60 Tahun ke Atas</th>
 
 											<th class="text-center">Cacat Fisik</th>
 

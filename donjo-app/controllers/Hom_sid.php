@@ -160,6 +160,7 @@ class Hom_sid extends Admin_Controller
     {
         $tahun_filter = $this->input->get('tahun') ?: date('Y');
         
+        $this->load->model('laporan_bulanan_model');
         $total_penduduk_sekarang = Penduduk::status()->count();
         $total_keluarga_sekarang = Keluarga::status()->count();
 
@@ -176,16 +177,8 @@ class Hom_sid extends Admin_Controller
                 ->group_by('YEAR(tgl_lapor), kode_peristiwa')
                 ->get()->result_array();
 
-            $mutasi_keluarga = $this->db
-                ->select('YEAR(tgl_peristiwa) as tahun, id_peristiwa, count(*) as jumlah')
-                ->from('log_keluarga')
-                ->where('YEAR(tgl_peristiwa) >=', $tahun_mulai)
-                ->where_in('id_peristiwa', [1, 2, 3, 4])
-                ->group_by('YEAR(tgl_peristiwa), id_peristiwa')
-                ->get()->result_array();
 
             $total_penduduk_awal_tahun = $total_penduduk_sekarang;
-            $total_keluarga_awal_tahun = $total_keluarga_sekarang;
 
             foreach ($mutasi_penduduk as $row) {
                 $jumlah = (int) $row['jumlah'];
@@ -193,11 +186,6 @@ class Hom_sid extends Admin_Controller
                 else if (in_array($row['kode_peristiwa'], [2, 3, 4])) $total_penduduk_awal_tahun += $jumlah;
             }
 
-            foreach ($mutasi_keluarga as $row) {
-                $jumlah = (int) $row['jumlah'];
-                if ($row['id_peristiwa'] == 1) $total_keluarga_awal_tahun -= $jumlah;
-                else $total_keluarga_awal_tahun += $jumlah;
-            }
 
             $categories = [];
             $data = [
@@ -210,7 +198,6 @@ class Hom_sid extends Admin_Controller
             ];
 
             $running_penduduk = $total_penduduk_awal_tahun;
-            $running_keluarga = $total_keluarga_awal_tahun;
 
             for ($y = $tahun_mulai; $y <= $tahun_akhir; $y++) {
                 $categories[] = (string) $y;
@@ -229,15 +216,12 @@ class Hom_sid extends Admin_Controller
                 }
                 $running_penduduk += ($plus_penduduk - $minus_penduduk);
 
-                $plus_keluarga = 0; $minus_keluarga = 0;
-                foreach ($mutasi_keluarga as $row) {
-                    if ($row['tahun'] == $y) {
-                        $jumlah = (int) $row['jumlah'];
-                        if ($row['id_peristiwa'] == 1) { $plus_keluarga += $jumlah; }
-                        else { $minus_keluarga += $jumlah; }
-                    }
-                }
-                $running_keluarga += ($plus_keluarga - $minus_keluarga);
+                // KK historis: definisi KK aktif yang sama dengan
+                // Laporan/Rekapitulasi pada akhir tahun itu, bukan
+                // hitung mundur log_keluarga menurut tgl_peristiwa.
+                $running_keluarga = ($y >= (int) date('Y'))
+                    ? $total_keluarga_sekarang
+                    : $this->laporan_bulanan_model->kk_aktif_pada(($y + 1) . '-01');
 
                 $data['kelahiran'][] = $lahir;
                 $data['kematian'][] = $mati;
@@ -261,16 +245,8 @@ class Hom_sid extends Admin_Controller
             ->group_by('YEAR(tgl_lapor), MONTH(tgl_lapor), kode_peristiwa')
             ->get()->result_array();
 
-        $mutasi_keluarga = $this->db
-            ->select('YEAR(tgl_peristiwa) as tahun, MONTH(tgl_peristiwa) as bulan, id_peristiwa, count(*) as jumlah')
-            ->from('log_keluarga')
-            ->where('YEAR(tgl_peristiwa) >=', $tahun)
-            ->where_in('id_peristiwa', [1, 2, 3, 4])
-            ->group_by('YEAR(tgl_peristiwa), MONTH(tgl_peristiwa), id_peristiwa')
-            ->get()->result_array();
 
         $total_penduduk_awal_tahun = $total_penduduk_sekarang;
-        $total_keluarga_awal_tahun = $total_keluarga_sekarang;
 
         foreach ($mutasi_penduduk as $row) {
             $jumlah = (int) $row['jumlah'];
@@ -281,14 +257,6 @@ class Hom_sid extends Admin_Controller
             }
         }
 
-        foreach ($mutasi_keluarga as $row) {
-            $jumlah = (int) $row['jumlah'];
-            if ($row['id_peristiwa'] == 1) {
-                $total_keluarga_awal_tahun -= $jumlah;
-            } else {
-                $total_keluarga_awal_tahun += $jumlah;
-            }
-        }
 
         $data = [
             'kelahiran' => array_fill(1, 12, 0),
@@ -312,7 +280,6 @@ class Hom_sid extends Admin_Controller
         }
 
         $running_penduduk = $total_penduduk_awal_tahun;
-        $running_keluarga = $total_keluarga_awal_tahun;
 
         for ($i = 1; $i <= 12; $i++) {
             if ($tahun > date('Y') || ($tahun == date('Y') && $i > date('n'))) {
@@ -336,15 +303,14 @@ class Hom_sid extends Admin_Controller
             $running_penduduk += ($plus_penduduk - $minus_penduduk);
             $data['total_penduduk'][$i] = $running_penduduk;
 
-            $plus_keluarga = 0;
-            $minus_keluarga = 0;
-            foreach ($mutasi_keluarga as $row) {
-                if ($row['tahun'] == $tahun && $row['bulan'] == $i) {
-                    if ($row['id_peristiwa'] == 1) $plus_keluarga += $row['jumlah'];
-                    else $minus_keluarga += $row['jumlah'];
-                }
+            // KK historis per bulan: KK aktif pada akhir bulan itu,
+            // definisi sama dengan Laporan/Rekapitulasi.
+            if ($tahun == (int) date('Y') && $i == (int) date('n')) {
+                $running_keluarga = $total_keluarga_sekarang;
+            } else {
+                $batas = ($i === 12) ? ($tahun + 1) . '-01' : sprintf('%04d-%02d', $tahun, $i + 1);
+                $running_keluarga = $this->laporan_bulanan_model->kk_aktif_pada($batas);
             }
-            $running_keluarga += ($plus_keluarga - $minus_keluarga);
             $data['total_keluarga'][$i] = $running_keluarga;
         }
 

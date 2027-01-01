@@ -86,12 +86,12 @@ class Laporan_bulanan_model extends MY_Model
                     id_cluster,
                     SUM(CASE WHEN sex = '1' THEN 1 ELSE 0 END) AS L,
                     SUM(CASE WHEN sex = '2' THEN 1 ELSE 0 END) AS P,
-                    SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) < 1 THEN 1 ELSE 0 END) AS bayi,
+                    SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) = 0 THEN 1 ELSE 0 END) AS bayi,
                     SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) BETWEEN 1 AND 5 THEN 1 ELSE 0 END) AS balita,
                     SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) BETWEEN 6 AND 12 THEN 1 ELSE 0 END) AS sd,
                     SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) BETWEEN 13 AND 15 THEN 1 ELSE 0 END) AS smp,
                     SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) BETWEEN 16 AND 18 THEN 1 ELSE 0 END) AS sma,
-                    SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) > 60 THEN 1 ELSE 0 END) AS lansia,
+                    SUM(CASE WHEN TIMESTAMPDIFF(YEAR, tanggallahir, CURDATE()) >= 60 THEN 1 ELSE 0 END) AS lansia,
                     SUM(CASE WHEN cacat_id IN (1, 2, 3, 4, 5, 6) THEN 1 ELSE 0 END) AS cacat,
                     SUM(CASE WHEN cacat_id = '1' THEN 1 ELSE 0 END) AS cacat_fisik,
                     SUM(CASE WHEN cacat_id = '2' THEN 1 ELSE 0 END) AS cacat_netra,
@@ -153,7 +153,7 @@ class Laporan_bulanan_model extends MY_Model
         $sql = "SELECT p.*, k.id AS kk_id, k.no_kk,
                     coalesce(nullif(a.dusun, ''), 'TIDAK DIKETAHUI') AS dusun_kk
                 FROM tweb_keluarga k
-                JOIN tweb_penduduk p ON p.id = k.nik_kepala AND p.kk_level = 1
+                JOIN tweb_penduduk p ON p.id = k.nik_kepala AND p.kk_level = 1 AND p.id_kk = k.id
                 LEFT JOIN tweb_wil_clusterdesa a ON coalesce(k.id_cluster, p.id_cluster) = a.id";
 
         if ($batas_ym === null) {
@@ -195,6 +195,12 @@ class Laporan_bulanan_model extends MY_Model
             'KK_L' => (int) ($row['KK_L'] ?? 0),
             'KK_P' => (int) ($row['KK_P'] ?? 0),
         ];
+    }
+
+    // Untuk dashboard historis: definisi KK aktif yang sama persis.
+    public function kk_aktif_pada($batas_ym = null)
+    {
+        return $this->kk_aktif($batas_ym)['KK'];
     }
 
     private function kk_aktif_per_dusun($batas_ym = null)
@@ -526,6 +532,17 @@ class Laporan_bulanan_model extends MY_Model
         // dengan definisi yang sama seperti KK awal, Rekapitulasi, dan
         // dashboard. Bulan berjalan sama persis dengan dashboard sekarang.
         $data = array_merge($data, $this->kk_aktif($this->batas_akhir_kk($this->session->bulanku, $this->session->tahunku)));
+
+        // Baris mutasi KK (lahir/datang/mati/pindah/hilang) berasal dari
+        // log_keluarga, sedangkan KK awal/akhir dari KK aktif. Selisihnya
+        // (pecah KK, ganti kepala, hapus KK, koreksi kepala) ditampilkan
+        // sebagai penyesuaian agar aritmetika tabel selalu klop:
+        // awal + lahir + datang - mati - pindah - hilang + penyesuaian = akhir.
+        foreach (['KK', 'KK_L', 'KK_P'] as $kk) {
+            $hitung = ($this->awal[$kk] ?? 0) + ($this->lahir[$kk] ?? 0) + ($this->datang[$kk] ?? 0)
+                - ($this->mati[$kk] ?? 0) - ($this->pindah[$kk] ?? 0) - ($this->hilang[$kk] ?? 0);
+            $data[$kk . '_PENYESUAIAN'] = $data[$kk] - $hitung;
+        }
         $data['tahun'] = $this->session->bulanku;
         $data['bulan'] = $this->session->tahunku;
 

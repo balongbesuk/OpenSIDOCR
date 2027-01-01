@@ -1,5 +1,14 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.16 (Anomali Laporan Diperbaiki)
+
+1. **Buku Induk sama penduduk aktif:** penduduk hilang tidak lagi ikut total Buku Induk.
+2. **Kepala KK tidak ganda:** KK aktif mensyaratkan kepala adalah anggota KK itu sendiri, selaras statistik Hubungan KK.
+3. **Kategori KK tegas:** KK Kosong berarti tanpa anggota hidup; No. KK Sementara adalah subset KK aktif, bukan tambahan di luar KK aktif.
+4. **Aritmetika Laporan klop:** baris Penyesuaian KK menampung pecah/ganti kepala/hapus/koreksi KK.
+5. **Kelompok Rentan benar label dan umur:** kolom L/P adalah Jiwa, bayi umur 0, lansia 60 tahun ke atas.
+6. **Dashboard historis selaras buku:** KK bulan/tahun lalu memakai definisi KK aktif yang sama dengan Laporan/Rekapitulasi.
+
 ### Rilis v1.2.15 (KK Aktif Satu Definisi)
 
 1. **Satu definisi KK aktif:** Laporan Bulanan, Buku Rekapitulasi, dan dashboard kini sama-sama menghitung keluarga yang kepala keluarganya hidup/tinggal di desa pada batas bulan, bukan tiga cara berbeda seperti sebelumnya.

@@ -120,7 +120,10 @@ class Keluarga extends BaseModel
     public function scopeStatus()
     {
         return static::whereHas('kepalaKeluarga', static function ($query) {
-            $query->status()->where('kk_level', '1');
+            // Kepala harus anggota KK itu sendiri; satu orang tidak
+            // dihitung kepala dua KK aktif.
+            $query->status()->where('kk_level', '1')
+                ->whereColumn('tweb_penduduk.id_kk', 'tweb_keluarga.id');
         });
     }
 

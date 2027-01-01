@@ -130,7 +130,7 @@
 
 							<th rowspan="2"><div align="center">RT</div></th>
 
-							<th colspan="2"><div align="center">KK</div></th>
+							<th colspan="2"><div align="center">Jiwa</div></th>
 
 							<th colspan="6"><div align="center">Kondisi dan Kelompok Umur</div></th>
 
@@ -158,7 +158,7 @@
 
 							<th><div align="center">16-18 Tahun</div></th>
 
-							<th><div align="center">Diatas 60 Tahun</div></th>
+							<th><div align="center">60 Tahun ke Atas</div></th>
 
 							<th><div align="center">L</div></th>
 
