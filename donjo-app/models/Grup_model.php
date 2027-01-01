@@ -152,9 +152,9 @@ class Grup_model extends MY_Model
                 'id_grup'   => $id,
                 'id_modul'  => $id_modul,
             ];
-            $akses_baca     = $modul['akses_baca'][$id_modul] ? 1 : 0;
-            $akses_ubah     = $modul['akses_ubah'][$id_modul] ? 2 : 0;
-            $akses_hapus    = $modul['akses_hapus'][$id_modul] ? 4 : 0;
+            $akses_baca     = ($modul['akses_baca'][$id_modul] ?? 0) ? 1 : 0;
+            $akses_ubah     = ($modul['akses_ubah'][$id_modul] ?? 0) ? 2 : 0;
+            $akses_hapus    = ($modul['akses_hapus'][$id_modul] ?? 0) ? 4 : 0;
             $akses['akses'] = $akses_baca + $akses_ubah + $akses_hapus;
             $data[]         = $akses;
         }
@@ -398,15 +398,15 @@ class Grup_model extends MY_Model
         if (! isset($cache[$grup])) {
             $hak_akses = $this->get_hak_akses($grup);
 
-            // Gunakan hak akses tertinggi per controller ($hak_akses sudah terurut akses DESC).
+            // Gabungkan (OR) hak baca/ubah/hapus semua submodul per controller,
+            // mis. web/clear (artikel) dan web/slider sama-sama controller web.
             $akses_controller = [];
 
             foreach ($hak_akses as $url => $akses_url) {
                 $controller_url = explode('/', $url)[0];
-                if ($akses_controller[$controller_url]) {
-                    continue;
+                foreach (['b', 'u', 'h'] as $bit) {
+                    $akses_controller[$controller_url][$bit] = ($akses_controller[$controller_url][$bit] ?? 0) | (int) ($akses_url[$bit] ?? 0);
                 }
-                $akses_controller[$controller_url] = $akses_url;
             }
 
             $cache[$grup] = $akses_controller;

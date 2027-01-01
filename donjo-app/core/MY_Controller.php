@@ -353,6 +353,7 @@ class Admin_Controller extends MY_Controller
 
             // 1. Validasi token sesi di database (mencegah login ganda / mendeteksi force logout)
             if (! $currentUser || $currentUser->session !== $this->session->sesi) {
+                log_message('error', 'Sesi tidak valid: user=' . $userId . ' uri=' . ($_SERVER['REQUEST_URI'] ?? ''));
                 $this->user_model->logout();
                 $this->session->set_flashdata('session_error', 'Sesi login Anda tidak valid atau telah dikeluarkan.');
                 redirect('siteman');
@@ -361,6 +362,7 @@ class Admin_Controller extends MY_Controller
             // 2. Cek inaktivitas via session timestamp (Unix timestamp)
             $lastActive = $this->session->last_active ?? time();
             if ((time() - $lastActive) > $idleTimeout) {
+                log_message('error', 'Sesi idle timeout: user=' . $userId . ' uri=' . ($_SERVER['REQUEST_URI'] ?? ''));
                 $this->user_model->logout();
                 $this->session->set_flashdata('session_error', 'Sesi Anda telah berakhir karena tidak ada aktivitas.');
                 redirect('siteman');
@@ -464,6 +466,7 @@ class Admin_Controller extends MY_Controller
             $controller = $this->controller;
         }
         if (! $this->user_model->hak_akses_url($this->grup, $controller, $akses)) {
+            log_message('error', 'Hak akses ditolak: user=' . ($this->session->user ?? '') . ' grup=' . $this->grup . ' controller=' . $controller . ' akses=' . $akses . ' uri=' . ($_SERVER['REQUEST_URI'] ?? ''));
             session_error('Anda tidak mempunyai akses pada fitur ini');
             if (empty($this->grup)) {
                 redirect('siteman');
@@ -479,6 +482,7 @@ class Admin_Controller extends MY_Controller
         }
 
         if (($admin_only && $this->grup != $this->user_model->id_grup(UserGrup::ADMINISTRATOR)) || ! $this->user_model->hak_akses($this->grup, $controller, $akses)) {
+            log_message('error', 'Hak akses ditolak: user=' . ($this->session->user ?? '') . ' grup=' . $this->grup . ' controller=' . $controller . ' akses=' . $akses . ' uri=' . ($_SERVER['REQUEST_URI'] ?? ''));
             session_error('Anda tidak mempunyai akses pada fitur ini');
 
             if (empty($this->grup)) {

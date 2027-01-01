@@ -55,9 +55,9 @@ class Wilayah_model extends MY_Model
         return $this->autocomplete_str('dusun', 'tweb_wil_clusterdesa', $cari);
     }
 
-    private function search_sql()
+    private function search_sql(bool $pakai_cari = true)
     {
-        if (isset($_SESSION['cari'])) {
+        if ($pakai_cari && isset($_SESSION['cari'])) {
             $kw         = $this->db->escape_like_str($_SESSION['cari']);
             $kw         = '%' . $kw . '%';
             $search_sql = " AND u.dusun LIKE '{$kw}'";
@@ -76,12 +76,12 @@ class Wilayah_model extends MY_Model
         return $this->paginasi($p, $jml_data);
     }
 
-    private function list_data_sql()
+    private function list_data_sql(bool $pakai_cari = true)
     {
         $sql = " FROM tweb_wil_clusterdesa u
 			LEFT JOIN penduduk_hidup a ON u.id_kepala = a.id
 			WHERE u.config_id = '" . identitas('id') . "' AND u.rt = '0' AND u.rw = '0' ";
-        $sql .= $this->search_sql();
+        $sql .= $this->search_sql($pakai_cari);
 
         return $sql;
     }
@@ -95,7 +95,7 @@ class Wilayah_model extends MY_Model
         Di tabel penduduk_hidup  dan keluarga_aktif, kolom id_cluster adalah id untuk
         baris rt.
     */
-    public function list_data($o = 0, $offset = 0, $limit = 500)
+    public function list_data($o = 0, $offset = 0, $limit = 500, bool $pakai_cari = true)
     {
         $paging_sql = ' LIMIT ' . $offset . ',' . $limit;
 
@@ -106,7 +106,7 @@ class Wilayah_model extends MY_Model
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.sex = 1) AS jumlah_warga_l,
 		(SELECT COUNT(p.id) FROM penduduk_hidup p WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.sex = 2) AS jumlah_warga_p,
 		(SELECT COUNT(p.id) FROM keluarga_aktif k inner join penduduk_hidup p ON k.nik_kepala = p.id  WHERE p.id_cluster IN(SELECT id FROM tweb_wil_clusterdesa c WHERE c.config_id = u.config_id AND c.dusun = u.dusun) AND p.kk_level = 1) AS jumlah_kk";
-        $sql = $select_sql . $this->list_data_sql();
+        $sql = $select_sql . $this->list_data_sql($pakai_cari);
         $sql .= 'ORDER BY`u`.`urut` ASC';
         $sql .= $paging_sql;
 
@@ -868,7 +868,7 @@ class Wilayah_model extends MY_Model
     {
         // Daftar Dusun
         $dusun = [];
-        if ($daftar_dusun = $this->list_data()) {
+        if ($daftar_dusun = $this->list_data(0, 0, 500, false)) {
             foreach ($daftar_dusun as $data_dusun) {
                 $rw = [];
                 if ($daftar_rw = $this->list_data_rw($data_dusun['id'])) {

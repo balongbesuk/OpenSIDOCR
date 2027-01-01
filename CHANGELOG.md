@@ -2,6 +2,13 @@
 
 ## 2027-01-01
 
+### Artikel grup baru dan data wilayah publik (v1.2.17)
+- Fix: hak baca/ubah/hapus submodul yang berbagi controller (artikel `web/clear`, slider `web/slider`) kini digabung OR per controller, bukan baris pertama saja, sehingga hak ubah artikel grup buatan sendiri tidak tertutup submodul lain.
+- Fix: simpan grup tidak lagi warning undefined key akses untuk modul induk tanpa checkbox.
+- Fix: grup non-sistem hanya boleh mengubah artikelnya sendiri secara konsisten antara form dan simpan.
+- Fix: halaman publik Data Wilayah tidak lagi terfilter sisa kata kunci pencarian admin (`$_SESSION[cari]`), sehingga tidak kosong sampai admin membuka menu wilayah.
+- Log: penolakan hak akses dan sesi tidak valid/idle kini tercatat di `storage/logs` dengan user, grup, controller, akses, dan URI (tanpa token/password).
+
 ### Anomali laporan: Induk, KK kosong/sementara, penyesuaian KK, Rentan, dashboard historis (v1.2.16)
 - Fix: Buku Induk Penduduk hanya penduduk hidup (`status_dasar = 1`); penduduk hilang tidak lagi ikut total induk, sehingga sama dengan Penduduk/Dashboard. Peristiwa hilang tetap tercatat di Log/Buku Mutasi.
 - Fix: KK aktif mensyaratkan kepala keluarga adalah anggota KK itu sendiri (`id_kk` sama), di Laporan/Rekapitulasi, daftar Keluarga, dan dashboard, sehingga satu orang tidak terhitung kepala dua KK dan statistik Hubungan KK selaras jumlah KK.

@@ -672,10 +672,10 @@ class Web_artikel_model extends MY_Model
 
     public function boleh_ubah($id, $user)
     {
-        // Kontributor hanya boleh mengubah artikel yg ditulisnya sendiri
+        // Grup non-sistem (termasuk kontributor & grup buatan sendiri) hanya boleh mengubah artikelnya sendiri, sama seperti group_akses()
         $id_user = $this->config_id()->select('id_user')->where('id', $id)->get('artikel')->row()->id_user;
 
-        return $user == $id_user || $this->session->grup != 4;
+        return $user == $id_user || in_array($this->session->grup, UserGrup::getGrupSistem());
     }
 
     public function reset($cat)
