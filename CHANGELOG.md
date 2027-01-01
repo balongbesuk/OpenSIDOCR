@@ -2,6 +2,12 @@
 
 ## 2027-01-01
 
+### Delta update aman: staging, uji boot, rollback proses terputus (v1.2.13)
+- Updater delta (commit lokal vs GitHub Compare API, hanya berkas berubah yang diunduh dan diverifikasi checksum, backup ringan berkas tertimpa/dihapus + database, preflight kuota) kini menerapkan berkas dari staging dengan salin atomik per berkas (tulis berkas sementara lalu rename), urutan berkas biasa lalu `vendor/` dan updater sendiri paling akhir, serta validasi sintaks PHP seluruh berkas baru sebelum ada yang ditimpa.
+- Tahap uji boot baru sesudah sinkronisasi, dijalankan pada request terpisah agar kode baru termuat penuh: kelas inti vendor dipaksa muat dan kompatibilitas signature trait/interface diperiksa; gagal memicu rollback otomatis.
+- Proses update yang mati di tengah salin/sinkron (mis. fatal vendor campur versi) tidak lagi ditimpa update baru: state macet sesudah menimpa berkas kini otomatis rollback dari backup ringan.
+- Sesudah update berhasil, backup updater lama dibersihkan dan hanya satu set terakhir (kode + database) yang disimpan, agar tidak menghabiskan kuota hosting.
+
 ### Perbaikan signature Conditionable (v1.2.12)
 - Fix: trait `Illuminate\Support\Traits\Conditionable` kini memakai signature eksplisit `when($value, ?callable $callback = null, ?callable $default = null)` dan `unless(...)` yang sama, dengan penjagaan callback null. Signature lama tanpa tipe memicu error 500 sesudah update di sebagian instalasi; perilaku when/unless dengan callback tetap sama.
 

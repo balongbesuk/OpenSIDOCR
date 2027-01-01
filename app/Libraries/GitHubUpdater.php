@@ -367,7 +367,16 @@ class GitHubUpdater
             $aktif = $state && ($state['status'] ?? '') === 'berjalan'
                 && (time() - (int) ($state['heartbeat'] ?? 0)) < 900;
 
-            if (! $aktif) {
+            if (! $aktif && $state && ($state['status'] ?? '') === 'berjalan'
+                && ! empty($state['sudah_menimpa']) && ! empty($state['backup_kode_parts'])) {
+                // Proses sebelumnya mati di tengah salin/sinkron (mis. fatal
+                // vendor campur versi): jangan mulai update baru di atas
+                // kode setengah jadi — rollback dulu dari backup ringan.
+                $logBaru[] = 'Proses pembaruan sebelumnya terputus sesudah menimpa berkas; rollback otomatis dijalankan.';
+                $state['tahap'] = 'rollback_kode';
+                $state['indeks'] = 0;
+                $state['pesan'] = 'Rollback otomatis proses terputus...';
+            } elseif (! $aktif) {
                 $state = self::mulaiProses($logBaru);
             } elseif (empty($token) || ! hash_equals((string) $state['token'], (string) $token)) {
                 return ['status' => false, 'sibuk' => true, 'selesai' => false,
@@ -560,6 +569,14 @@ class GitHubUpdater
                     ? self::hapusBerkasDelta($state, $log)
                     : self::hapusBerkasLama($state['source_dir'], $log);
                 $log[] = "Sinkronisasi: {$terhapus} berkas lama dihapus.";
+                // Uji boot di request berikutnya: kode baru baru termuat
+                // penuh saat request baru dimulai. Bila fatal, state tetap
+                // 'uji_boot' dan pemulihan state macet me-rollback.
+                $state['tahap'] = 'uji_boot';
+                $state['pesan'] = 'Menguji kode baru...';
+                break;
+            case 'uji_boot':
+                self::ujiBoot($state, $log);
                 $state['tahap'] = 'migrasi';
                 $state['pesan'] = 'Memigrasi database...';
                 break;
@@ -572,6 +589,7 @@ class GitHubUpdater
                 $state['status'] = 'selesai';
                 $state['tahap'] = 'selesai';
                 $state['pesan'] = 'Aplikasi berhasil diperbarui ke commit ' . $state['remote']['short_sha'] . '.';
+                self::bersihkanBackupLama($state, $log);
                 $log[] = 'Pembaruan selesai sepenuhnya!';
                 break;
             case 'rollback_kode':
@@ -1436,6 +1454,25 @@ class GitHubUpdater
                 static fn ($rel) => ! self::dilindungi($rel) && ! isset($lewati[$rel])
                     && strpos($rel, '.part-') === false
             ));
+            // Urutan salin: berkas biasa, lalu vendor/, updater sendiri
+            // paling akhir — meminimalkan jendela vendor campur versi.
+            usort($daftar, static function ($a, $b) {
+                $skor = static fn ($r) => $r === 'app/Libraries/GitHubUpdater.php' ? 2
+                    : (strpos($r, 'vendor/') === 0 ? 1 : 0);
+
+                return $skor($a) <=> $skor($b);
+            });
+            // Validasi staging sebelum menimpa apa pun: sintaks PHP berkas
+            // baru harus lolos parse.
+            foreach ($daftar as $rel) {
+                if (substr($rel, -4) === '.php') {
+                    try {
+                        token_get_all((string) file_get_contents($state['source_dir'] . $rel), TOKEN_PARSE);
+                    } catch (Throwable $e) {
+                        throw new Exception('Berkas baru gagal uji sintaks (' . $rel . '): ' . $e->getMessage());
+                    }
+                }
+            }
             file_put_contents($manifestFile, json_encode($daftar));
             $state['total_salin'] = count($daftar);
             $state['gagal_salin'] = [];
@@ -1450,7 +1487,9 @@ class GitHubUpdater
             if (! is_dir($folder)) {
                 @mkdir($folder, 0755, true);
             }
-            if (! @copy($state['source_dir'] . $rel, $tujuan)) {
+            $sementara = $tujuan . '.part-' . bin2hex(random_bytes(4));
+            if (! @copy($state['source_dir'] . $rel, $sementara) || ! @rename($sementara, $tujuan)) {
+                @unlink($sementara);
                 $state['gagal_salin'][] = $rel;
             } elseif (substr($rel, -3) === '.sh' || strpos($rel, 'bin/') === 0) {
                 @chmod($tujuan, 0755);
@@ -1560,10 +1599,67 @@ class GitHubUpdater
         return null;
     }
 
+    /**
+     * Uji boot kode baru pada request terpisah sesudah sinkronisasi:
+     * paksa muat kelas inti vendor dan periksa kompatibilitas signature
+     * trait/interface yang pernah menyebabkan fatal 500 (vendor campur
+     * versi). Gagal -> exception -> rollback otomatis.
+     */
+    protected static function ujiBoot(array $state, array &$log): void
+    {
+        $autoload = FCPATH . 'vendor/autoload.php';
+        if (is_file($autoload)) {
+            require_once $autoload;
+        }
+        foreach (['Illuminate\\Support\\Collection', 'Illuminate\\Support\\Traits\\Conditionable'] as $kelas) {
+            if (class_exists($kelas) || trait_exists($kelas)) {
+                $log[] = 'Uji boot: ' . $kelas . ' termuat.';
+            }
+        }
+        if (trait_exists('Illuminate\\Support\\Traits\\Conditionable')
+            && interface_exists('Illuminate\\Contracts\\Support\\Enumerable')) {
+            $trait = new ReflectionClass('Illuminate\\Support\\Traits\\Conditionable');
+            $iface = new ReflectionClass('Illuminate\\Contracts\\Support\\Enumerable');
+            foreach (['when', 'unless'] as $metode) {
+                if ($trait->hasMethod($metode) && $iface->hasMethod($metode)) {
+                    $a = (string) $trait->getMethod($metode)->getParameters()[0]->getType();
+                    $b = (string) $iface->getMethod($metode)->getParameters()[0]->getType();
+                    if ($a !== $b && $b !== '') {
+                        throw new Exception("Uji boot gagal: signature {$metode} tidak kompatibel ({$a} vs {$b}).");
+                    }
+                }
+            }
+        }
+        $log[] = 'Uji boot kode baru lolos.';
+    }
+
+    /** Sisakan satu set backup updater terakhir; hapus yang lebih lama. */
+    protected static function bersihkanBackupLama(array $state, array &$log): void
+    {
+        $simpan = array_map('basename', (array) ($state['backup_kode_parts'] ?? []));
+        if (! empty($state['backup_db'])) {
+            $simpan[] = basename($state['backup_db']);
+        }
+        $terhapus = 0;
+        foreach ((array) glob(self::folderBackup() . 'sebelum-update-*') as $file) {
+            if (is_file($file) && ! in_array(basename($file), $simpan, true) && @unlink($file)) {
+                $terhapus++;
+            }
+        }
+        foreach ((array) glob(self::folderBackup() . 'database-*.sql*') as $file) {
+            if (is_file($file) && ! in_array(basename($file), $simpan, true) && @unlink($file)) {
+                $terhapus++;
+            }
+        }
+        if ($terhapus) {
+            $log[] = "Backup updater lama dibersihkan: {$terhapus} berkas, satu set terakhir disimpan.";
+        }
+    }
+
     protected static function persenKemajuan(array $state): int
     {
         $bobot = ['unduh_delta' => [0, 40], 'unduh' => [0, 25], 'ekstrak' => [25, 40], 'backup_kode' => [40, 60],
-            'backup_db' => [60, 65], 'salin' => [65, 90], 'sinkron' => [90, 93],
+            'backup_db' => [60, 65], 'salin' => [65, 90], 'sinkron' => [90, 92], 'uji_boot' => [92, 93],
             'migrasi' => [93, 100], 'selesai' => [100, 100], 'gagal' => [100, 100],
             'rollback_kode' => [0, 90], 'rollback_db' => [90, 100]];
         [$awal, $akhir] = $bobot[$state['tahap']] ?? [0, 100];

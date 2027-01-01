@@ -1,5 +1,8 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.13 (Delta Update Aman)
+- Pembaruan aplikasi hanya mengunduh berkas yang berubah dari GitHub (delta), memvalidasi sintaksnya di staging, menyalin secara atomik dengan `vendor/` terakhir, menguji boot kode baru pada request terpisah, dan rollback otomatis bila gagal atau proses terputus di tengah jalan. Backup lama dibersihkan menyisakan satu set terakhir; kuota hosting diperiksa sebelum unduhan dimulai.
+
 ### Rilis v1.2.12 (Perbaikan Signature Conditionable)
 
 1. **Signature `when`/`unless` eksplisit:** trait Conditionable illuminate kini `?callable $callback = null, ?callable $default = null` dengan penjagaan callback null, menutup error 500 sesudah update yang dipicu signature lama tanpa tipe. Perilaku dengan callback tidak berubah.
