@@ -1,5 +1,11 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.11 (Buku Rekapitulasi dan Mutasi Sesuai Log Penduduk)
+
+1. **Rekapitulasi mendeteksi mati dan pindah:** query rekapitulasi tidak lagi hanya mengambil penduduk yang sekarang hidup (`status_dasar = 1`), yang sebelumnya membuat Kurang Mati/Kurang Keluar selalu 0 di semua bulan. Angka kini dihitung dari log peristiwa.
+2. **Mutasi disamakan dengan Laporan Bulanan:** Buku Mutasi tidak lagi hanya penduduk Tetap; mutasi Tidak Tetap/Pendatang ikut tampil, dan filter bocor dari halaman Log Penduduk (jenis kelamin, agama, dusun, RW, RT) dibersihkan saat membuka/mencetak buku.
+3. **Patokan bulan `tgl_lapor`:** seperti buku manual, peristiwa dicatat di bulan laporan diterima; tanggal peristiwa tetap ditampilkan apa adanya. Laporan bulan yang sudah ditutup tidak berubah diam-diam.
+
 ### Rilis v1.2.10 (PHP 8.3/8.4, illuminate 12, Mesin PDF mPDF, dan Advisory Nol)
 
 Rilis pemeliharaan besar fondasi aplikasi: syarat PHP naik, komponen Laravel diperbarui dua lini mayor, mesin PDF diganti, updater diperkuat, dan seluruh advisory keamanan dependensi tertutup (`composer audit` 0 advisory):

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-01
+
+### Buku Rekapitulasi dan Mutasi sesuai Log Penduduk (v1.2.11)
+- Fix: Buku Rekapitulasi Penduduk tidak lagi menyaring `status_dasar = 1` (penduduk yang sekarang hidup). Filter itu membuang seluruh log penduduk yang kini mati/pindah sehingga kolom Kurang Mati dan Kurang Keluar selalu 0 di semua bulan, dan Penduduk Awal bulan-bulan sebelumnya ikut kurang. Rekapitulasi kini dihitung murni dari log peristiwa.
+- Fix: Buku Mutasi Penduduk tidak lagi memaksa status Tetap, disamakan dengan Laporan Bulanan, sehingga mutasi penduduk Tidak Tetap/Pendatang (datang, pindah keluar, meninggal) ikut tercatat. Format kolom buku tetap datang/pindah/meninggal.
+- Fix: filter sesi dari halaman Log Penduduk (jenis kelamin, agama, dusun, RW, RT) yang tidak ditampilkan di Buku Mutasi kini dibersihkan saat membuka/mencetak buku, agar tidak menyaring diam-diam.
+- Patokan bulan buku tetap `tgl_lapor` (bulan laporan diterima, seperti buku manual: peristiwa tahun lalu yang baru dilaporkan tahun ini dicatat di buku tahun pelaporan, kolom tanggal peristiwa tetap tanggal kejadian sebenarnya), sehingga laporan bulan yang sudah ditutup tidak berubah diam-diam.
+
 ## 2026-12-31
 
 ### OpenSpout 4.33.3, advisory XLSX baru tertutup

@@ -63,10 +63,15 @@ class Bumindes_penduduk_mutasi extends Admin_Controller
             $this->session->per_page = $per_page;
         }
 
-        // Menampilkan hanya kode peristiwa
+        // Menampilkan hanya kode peristiwa sesuai format buku
+        // (datang, pindah keluar, meninggal), per tgl_lapor.
         $this->session->kode_peristiwa = [2, 3, 5];
-        // Menampilkan hanya status penduduk TETAP
-        $this->session->status_penduduk = 1;
+        // Samakan dengan Laporan Bulanan: tanpa filter status Tetap, agar
+        // mutasi penduduk Tidak Tetap/Pendatang ikut tercatat di buku.
+        $this->session->unset_userdata('status_penduduk');
+        // Bersihkan filter sesi dari halaman Log Penduduk yang tidak
+        // ditampilkan di buku ini agar tidak menyaring diam-diam.
+        $this->session->unset_userdata(['sex', 'agama', 'dusun', 'rw', 'rt']);
         $tanggal_lengkap                = $this->logpenduduk::min('tgl_lapor');
 
         $data = [
@@ -127,6 +132,9 @@ class Bumindes_penduduk_mutasi extends Admin_Controller
 
     public function cetak($o = 0, $aksi = '', $privasi_nik = 0)
     {
+        // Cetak memakai aturan yang sama dengan daftar (lihat index()).
+        $this->session->kode_peristiwa = [2, 3, 5];
+        $this->session->unset_userdata(['status_penduduk', 'sex', 'agama', 'dusun', 'rw', 'rt']);
         $data              = $this->modal_penandatangan();
         $data['aksi']      = $aksi;
         $data['bulan']     = $this->session->filter_bulan ?: date('m');

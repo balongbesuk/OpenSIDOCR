@@ -811,7 +811,10 @@ class Laporan_bulanan_model extends MY_Model
             ->join('tweb_penduduk p', 'l.id_pend = p.id')
             ->join('tweb_keluarga d', 'p.id_kk = d.id', 'left')
             ->join('tweb_wil_clusterdesa a', 'coalesce(d.id_cluster, p.id_cluster) = a.id', 'left')
-            ->where('p.status_dasar', 1)
+            // Rekapitulasi dihitung dari log peristiwa per tgl_lapor (bulan
+            // pelaporan, seperti buku manual), bukan status penduduk sekarang.
+            // Filter status_dasar = 1 membuang seluruh log penduduk yang kini
+            // mati/pindah sehingga Kurang Mati/Keluar selalu 0 di semua bulan.
             ->group_by('a.dusun');
     }
 
