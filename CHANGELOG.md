@@ -2,6 +2,11 @@
 
 ## 2027-01-01
 
+### Rekapitulasi penduduk awal/akhir disamakan Laporan Bulanan (v1.2.14)
+- Fix: Penduduk Awal Buku Rekapitulasi kini mengikuti Laporan Bulanan, yaitu log terakhir per orang sebelum bulan laporan (`tgl_lapor`), hidup bila kode lahir/datang (1/5). Cara lama menjumlah semua baris log lama sehingga log mati/pindah penduduk hasil impor tanpa log masuk terhitung minus dan awal/akhir ratusan jiwa lebih rendah dari Laporan, serta dusun tanpa cluster tampil kosong negatif.
+- Fix: penduduk tanpa dusun/cluster kini tampil sebagai baris `TIDAK DIKETAHUI` dan tetap masuk total, bukan baris kosong.
+- Fix: Kurang Keluar Rekapitulasi kini ikut menghitung hilang (kode 4) seperti Laporan Bulanan mengurangi hilang dari penduduk akhir.
+
 ### Delta update aman: staging, uji boot, rollback proses terputus (v1.2.13)
 - Updater delta (commit lokal vs GitHub Compare API, hanya berkas berubah yang diunduh dan diverifikasi checksum, backup ringan berkas tertimpa/dihapus + database, preflight kuota) kini menerapkan berkas dari staging dengan salin atomik per berkas (tulis berkas sementara lalu rename), urutan berkas biasa lalu `vendor/` dan updater sendiri paling akhir, serta validasi sintaks PHP seluruh berkas baru sebelum ada yang ditimpa.
 - Tahap uji boot baru sesudah sinkronisasi, dijalankan pada request terpisah agar kode baru termuat penuh: kelas inti vendor dipaksa muat dan kompatibilitas signature trait/interface diperiksa; gagal memicu rollback otomatis.

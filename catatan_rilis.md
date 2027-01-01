@@ -1,5 +1,11 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.14 (Rekapitulasi Awal/Akhir Sesuai Laporan)
+
+1. **Penduduk awal dari log terakhir:** Buku Rekapitulasi kini menghitung penduduk awal per dusun sama seperti Laporan Bulanan (log terakhir per orang sebelum bulan laporan, patokan `tgl_lapor`), bukan menjumlah seluruh baris log lama yang membuat awal/akhir jauh lebih rendah dan dusun tanpa cluster negatif.
+2. **Dusun tidak diketahui:** penduduk tanpa cluster tampil sebagai `TIDAK DIKETAHUI` dan masuk total.
+3. **Hilang terhitung:** Kurang Keluar ikut menghitung penduduk hilang seperti Laporan Bulanan.
+
 ### Rilis v1.2.13 (Delta Update Aman)
 - Pembaruan aplikasi hanya mengunduh berkas yang berubah dari GitHub (delta), memvalidasi sintaksnya di staging, menyalin secara atomik dengan `vendor/` terakhir, menguji boot kode baru pada request terpisah, dan rollback otomatis bila gagal atau proses terputus di tengah jalan. Backup lama dibersihkan menyisakan satu set terakhir; kuota hosting diperiksa sebelum unduhan dimulai.
 

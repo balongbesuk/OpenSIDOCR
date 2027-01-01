@@ -768,12 +768,12 @@ class Laporan_bulanan_model extends MY_Model
         $pad_bln = str_pad($bln, 2, '0', STR_PAD_LEFT); // Untuk membandingkan dengan tgl mysql
 
         $this->db
-            ->select('a.dusun as DUSUN')
+            ->select("coalesce(nullif(a.dusun, ''), 'TIDAK DIKETAHUI') as DUSUN")
             // Penduduk Awal Bulan
-            ->select("(sum(case when p.sex = 1 and p.warganegara_id <> 2 and l.kode_peristiwa in (1,5) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end) - sum(case when p.sex = 1 and p.warganegara_id <> 2 and l.kode_peristiwa in (2,3,4) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end)) AS WNI_L_AWAL")
-            ->select("(sum(case when p.sex = 2 and p.warganegara_id <> 2 and l.kode_peristiwa in (1,5) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end) - sum(case when p.sex = 2 and p.warganegara_id <> 2 and l.kode_peristiwa in (2,3,4) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end)) AS WNI_P_AWAL")
-            ->select("(sum(case when p.sex = 1 and p.warganegara_id = 2 and l.kode_peristiwa in (1,5) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end) - sum(case when p.sex = 1 and p.warganegara_id = 2 and l.kode_peristiwa in (2,3,4) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end)) AS WNA_L_AWAL")
-            ->select("(sum(case when p.sex = 2 and p.warganegara_id = 2 and l.kode_peristiwa in (1,5) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end) - sum(case when p.sex = 2 and p.warganegara_id = 2 and l.kode_peristiwa in (2,3,4) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end)) AS WNA_P_AWAL")
+            ->select("sum(case when p.sex = 1 and p.warganegara_id <> 2 and l.id = log_max.max_id and l.kode_peristiwa in (1,5) then 1 else 0 end) AS WNI_L_AWAL")
+            ->select("sum(case when p.sex = 2 and p.warganegara_id <> 2 and l.id = log_max.max_id and l.kode_peristiwa in (1,5) then 1 else 0 end) AS WNI_P_AWAL")
+            ->select("sum(case when p.sex = 1 and p.warganegara_id = 2 and l.id = log_max.max_id and l.kode_peristiwa in (1,5) then 1 else 0 end) AS WNA_L_AWAL")
+            ->select("sum(case when p.sex = 2 and p.warganegara_id = 2 and l.id = log_max.max_id and l.kode_peristiwa in (1,5) then 1 else 0 end) AS WNA_P_AWAL")
             // Tambahan Lahir
             ->select("sum(case when p.sex = 1 and p.warganegara_id <> 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 1 then 1 else 0 end) AS WNI_L_TAMBAH_LAHIR")
             ->select("sum(case when p.sex = 2 and p.warganegara_id <> 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 1 then 1 else 0 end) AS WNI_P_TAMBAH_LAHIR")
@@ -790,13 +790,13 @@ class Laporan_bulanan_model extends MY_Model
             ->select("sum(case when p.sex = 1 and p.warganegara_id = 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 2 then 1 else 0 end) AS WNA_L_KURANG_MATI")
             ->select("sum(case when p.sex = 2 and p.warganegara_id = 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 2 then 1 else 0 end) AS WNA_P_KURANG_MATI")
             // Keluar Pindah
-            ->select("sum(case when p.sex = 1 and p.warganegara_id <> 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 3 then 1 else 0 end) AS WNI_L_KURANG_KELUAR")
-            ->select("sum(case when p.sex = 2 and p.warganegara_id <> 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 3 then 1 else 0 end) AS WNI_P_KURANG_KELUAR")
-            ->select("sum(case when p.sex = 1 and p.warganegara_id = 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 3 then 1 else 0 end) AS WNA_L_KURANG_KELUAR")
-            ->select("sum(case when p.sex = 2 and p.warganegara_id = 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa = 3 then 1 else 0 end) AS WNA_P_KURANG_KELUAR")
+            ->select("sum(case when p.sex = 1 and p.warganegara_id <> 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa in (3,4) then 1 else 0 end) AS WNI_L_KURANG_KELUAR")
+            ->select("sum(case when p.sex = 2 and p.warganegara_id <> 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa in (3,4) then 1 else 0 end) AS WNI_P_KURANG_KELUAR")
+            ->select("sum(case when p.sex = 1 and p.warganegara_id = 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa in (3,4) then 1 else 0 end) AS WNA_L_KURANG_KELUAR")
+            ->select("sum(case when p.sex = 2 and p.warganegara_id = 2 and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} and l.kode_peristiwa in (3,4) then 1 else 0 end) AS WNA_P_KURANG_KELUAR")
             // KK
-            ->select("(sum(case when p.kk_level = 1 and kode_peristiwa in (1,5) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end) - sum(case when kk_level = 1 and kode_peristiwa in (2,3,4) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end)) AS KK_JLH")
-            ->select("(sum(case when p.kk_level != 1 and kode_peristiwa in (1,5) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end) - sum(case when p.kk_level != 1 and kode_peristiwa in (2,3,4) and DATE_FORMAT(l.tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}' then 1 else 0 end)) AS KK_ANG_KEL")
+            ->select("sum(case when p.kk_level = 1 and l.id = log_max.max_id and l.kode_peristiwa in (1,5) then 1 else 0 end) AS KK_JLH")
+            ->select("sum(case when p.kk_level != 1 and l.id = log_max.max_id and l.kode_peristiwa in (1,5) then 1 else 0 end) AS KK_ANG_KEL")
             ->select("(sum(case when p.kk_level = 1 and kode_peristiwa in (1,5) and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} then 1 else 0 end) - sum(case when p.kk_level = 1 and kode_peristiwa in (2,3,4) and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} then 1 else 0 end)) AS KK_MASUK_JLH")
             ->select("(sum(case when p.kk_level != 1 and kode_peristiwa in (1,5) and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} then 1 else 0 end) - sum(case when p.kk_level != 1 and kode_peristiwa in (2,3,4) and month(l.tgl_lapor) = {$bln} and year(l.tgl_lapor) = {$thn} then 1 else 0 end)) AS KK_MASUK_ANG_KEL");
 
@@ -806,16 +806,31 @@ class Laporan_bulanan_model extends MY_Model
 
     private function rekapitulasi_query_dasar(): void
     {
+        $bln     = $this->session->filter_bulan ?: date('m');
+        $thn     = $this->session->filter_tahun ?: date('Y');
+        $pad_bln = str_pad($bln, 2, '0', STR_PAD_LEFT);
+
         $this->config_id('l')
             ->from('log_penduduk l')
             ->join('tweb_penduduk p', 'l.id_pend = p.id')
             ->join('tweb_keluarga d', 'p.id_kk = d.id', 'left')
             ->join('tweb_wil_clusterdesa a', 'coalesce(d.id_cluster, p.id_cluster) = a.id', 'left')
+            // Penduduk awal mengikuti Laporan Bulanan: log terakhir per orang
+            // sebelum bulan laporan (tgl_lapor), hidup bila kode 1/5. Menjumlah
+            // semua baris log lama membuat awal/akhir jauh lebih rendah karena
+            // log mati/pindah penduduk hasil impor tanpa log masuk terhitung
+            // minus berulang, dan dusun tanpa cluster tampil negatif.
+            ->join("(
+                SELECT MAX(id) max_id, id_pend
+                FROM log_penduduk
+                WHERE DATE_FORMAT(tgl_lapor, '%Y-%m') < '{$thn}-{$pad_bln}'
+                GROUP BY id_pend
+            ) log_max", 'log_max.id_pend = p.id', 'left')
             // Rekapitulasi dihitung dari log peristiwa per tgl_lapor (bulan
             // pelaporan, seperti buku manual), bukan status penduduk sekarang.
             // Filter status_dasar = 1 membuang seluruh log penduduk yang kini
             // mati/pindah sehingga Kurang Mati/Keluar selalu 0 di semua bulan.
-            ->group_by('a.dusun');
+            ->group_by("coalesce(nullif(a.dusun, ''), 'TIDAK DIKETAHUI')");
     }
 
     public function rekapitulasi_paging($p = 1)
