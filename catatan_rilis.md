@@ -1,5 +1,9 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.12 (Perbaikan Signature Conditionable)
+
+1. **Signature `when`/`unless` eksplisit:** trait Conditionable illuminate kini `?callable $callback = null, ?callable $default = null` dengan penjagaan callback null, menutup error 500 sesudah update yang dipicu signature lama tanpa tipe. Perilaku dengan callback tidak berubah.
+
 ### Rilis v1.2.11 (Buku Rekapitulasi dan Mutasi Sesuai Log Penduduk)
 
 1. **Rekapitulasi mendeteksi mati dan pindah:** query rekapitulasi tidak lagi hanya mengambil penduduk yang sekarang hidup (`status_dasar = 1`), yang sebelumnya membuat Kurang Mati/Kurang Keluar selalu 0 di semua bulan. Angka kini dihitung dari log peristiwa.

@@ -2,6 +2,9 @@
 
 ## 2027-01-01
 
+### Perbaikan signature Conditionable (v1.2.12)
+- Fix: trait `Illuminate\Support\Traits\Conditionable` kini memakai signature eksplisit `when($value, ?callable $callback = null, ?callable $default = null)` dan `unless(...)` yang sama, dengan penjagaan callback null. Signature lama tanpa tipe memicu error 500 sesudah update di sebagian instalasi; perilaku when/unless dengan callback tetap sama.
+
 ### Buku Rekapitulasi dan Mutasi sesuai Log Penduduk (v1.2.11)
 - Fix: Buku Rekapitulasi Penduduk tidak lagi menyaring `status_dasar = 1` (penduduk yang sekarang hidup). Filter itu membuang seluruh log penduduk yang kini mati/pindah sehingga kolom Kurang Mati dan Kurang Keluar selalu 0 di semua bulan, dan Penduduk Awal bulan-bulan sebelumnya ikut kurang. Rekapitulasi kini dihitung murni dari log peristiwa.
 - Fix: Buku Mutasi Penduduk tidak lagi memaksa status Tetap, disamakan dengan Laporan Bulanan, sehingga mutasi penduduk Tidak Tetap/Pendatang (datang, pindah keluar, meninggal) ikut tercatat. Format kolom buku tetap datang/pindah/meninggal.
