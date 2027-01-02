@@ -782,20 +782,20 @@ class Keluarga extends Admin_Controller
 
         // Prioritas 1: Install paket 'onnxruntime', 'rapidocr[onnxruntime]', 'rapidocr', dan 'opencv-python-headless'
         $pyBin  = ! empty($infoBefore['python_binary']) ? $infoBefore['python_binary'] : 'python3';
-        $cmd    = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir \"onnxruntime>=1.17,<2\" \"rapidocr[onnxruntime]>=2,<4\" \"opencv-python-headless>=4,<5\" 2>&1";
+        $cmd    = "{$prefix}{$pyBin} -m pip install --user --upgrade --no-cache-dir \"onnxruntime>=1.17,<2\" \"rapidocr[onnxruntime]>=2,<4\" \"opencv-python-headless>=4,<6\" 2>&1";
         $output = [];
         @exec($cmd, $output, $code);
 
 
         // Fallback 2: Coba via pip3 jika python3 -m pip gagal
         if (! \App\Libraries\KkScanOcrParser::isAvailable()) {
-            $cmd2 = "{$prefix}pip3 install --user --upgrade \"onnxruntime>=1.17,<2\" \"rapidocr[onnxruntime]>=2,<4\" \"opencv-python-headless>=4,<5\" 2>&1";
+            $cmd2 = "{$prefix}pip3 install --user --upgrade \"onnxruntime>=1.17,<2\" \"rapidocr[onnxruntime]>=2,<4\" \"opencv-python-headless>=4,<6\" 2>&1";
             @exec($cmd2, $output, $code);
         }
 
         // Fallback 3: Fallback ke paket lama 'rapidocr_onnxruntime' jika perlu
         if (! \App\Libraries\KkScanOcrParser::isAvailable()) {
-            $cmd3 = "{$prefix}python3 -m pip install --user --upgrade \"onnxruntime>=1.17,<2\" \"opencv-python-headless>=4,<5\" \"rapidocr-onnxruntime>=1,<2\" 2>&1";
+            $cmd3 = "{$prefix}python3 -m pip install --user --upgrade \"onnxruntime>=1.17,<2\" \"opencv-python-headless>=4,<6\" \"rapidocr-onnxruntime>=1,<2\" 2>&1";
             @exec($cmd3, $output, $code);
         }
 
@@ -1047,9 +1047,21 @@ class Keluarga extends Admin_Controller
             redirect('keluarga');
         }
 
-        $parsed = \App\Libraries\KkScanOcrParser::parseImage($tmpFile, $_FILES['kk_scan']['name']);
+        $this->bersihkan_scan_kedaluwarsa();
+        $parsed = \App\Libraries\KkScanOcrParser::parseImage($tmpFile, $_FILES['kk_scan']['name'], $ext !== 'pdf');
+        $meta   = $parsed['scan_meta'] ?? [];
+        unset($parsed['scan_meta']);
+
+        // Gambar kerja disimpan terikat sesi operator untuk atur sudut manual
+        // dan pratinjau hasil lurus; nama acak, browser tidak membawa path.
+        $scanToken = $this->simpan_sesi_scan($meta);
+        $scanData  = ['scan_meta' => $this->meta_untuk_view($meta), 'scan_token' => $scanToken];
 
         if (empty($parsed['header']['no_kk']) && empty($parsed['members'])) {
+            if ($scanToken) {
+                // OCR kosong: beri kesempatan atur titik sudut manual.
+                return $this->tampil_manual_scan($scanToken, 'Teks KK belum terbaca otomatis. Geser empat titik ke sudut KK, lalu tekan Luruskan & Scan Ulang.');
+            }
             $errDetail = \App\Libraries\KkScanOcrParser::getLastError();
             $msg       = 'Gagal membaca teks dari hasil scan / foto KK. Pastikan gambar cukup terang, tidak miring, dan tulisan terbaca jelas.';
             if (! empty($errDetail)) {
@@ -1060,7 +1072,232 @@ class Keluarga extends Admin_Controller
             redirect('keluarga');
         }
 
-        return $this->siapkan_dan_tampilkan_preview_import($parsed, $tmpFile, $ext ?: 'jpg', 'KK_SCAN');
+        if ($scanToken) {
+            $parsed['_scan_token'] = $scanToken;
+        }
+
+        return $this->siapkan_dan_tampilkan_preview_import($parsed, $tmpFile, $ext ?: 'jpg', 'KK_SCAN', $scanData);
+    }
+
+    /** Meta aman untuk view: tanpa path berkas server. */
+    private function meta_untuk_view(array $meta): array
+    {
+        unset($meta['berkas_kerja'], $meta['berkas_lurus'], $meta['path_lurus']);
+
+        return $meta;
+    }
+
+    private function folder_scan_tmp(): string
+    {
+        $dir = FCPATH . LOKASI_DOKUMEN;
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        if (! file_exists($dir . '.htaccess')) {
+            @file_put_contents($dir . '.htaccess', "Require all denied\nDeny from all\n");
+        }
+
+        return $dir;
+    }
+
+    /** Pindahkan gambar kerja parser ke berkas sesi acak; kembalikan token. */
+    private function simpan_sesi_scan(array $meta): string
+    {
+        if (empty($meta['berkas_kerja']) || ! is_file($meta['berkas_kerja'])) {
+            return '';
+        }
+        $dir   = $this->folder_scan_tmp();
+        $token = bin2hex(random_bytes(16));
+        $kerja = 'scan_tmp_' . bin2hex(random_bytes(16)) . '.jpg';
+        if (! @rename($meta['berkas_kerja'], $dir . $kerja) && ! @copy($meta['berkas_kerja'], $dir . $kerja)) {
+            @unlink($meta['berkas_kerja']);
+
+            return '';
+        }
+        @unlink($meta['berkas_kerja']);
+        $lurus = '';
+        if (! empty($meta['berkas_lurus']) && is_file($meta['berkas_lurus'])) {
+            $lurus = 'scan_tmp_' . bin2hex(random_bytes(16)) . '.jpg';
+            if (! @rename($meta['berkas_lurus'], $dir . $lurus) && ! @copy($meta['berkas_lurus'], $dir . $lurus)) {
+                $lurus = '';
+            }
+            @unlink($meta['berkas_lurus']);
+        }
+        $this->session->set_userdata('scan_kk_' . $token, [
+            'berkas_kerja' => $kerja,
+            'berkas_lurus' => $lurus,
+            'sudut'        => $meta['sudut'] ?? null,
+            'peringatan'   => $meta['peringatan'] ?? [],
+            'percobaan'    => 0,
+            'arsip'        => [],
+            'kedaluwarsa'  => time() + 1800,
+        ]);
+
+        return $token;
+    }
+
+    private function ambil_sesi_scan(string $token): ?array
+    {
+        if (! preg_match('/^[a-f0-9]{32}$/', $token)) {
+            return null;
+        }
+        $sesi = $this->session->userdata('scan_kk_' . $token);
+        if (empty($sesi) || empty($sesi['berkas_kerja'])) {
+            return null;
+        }
+        if (($sesi['kedaluwarsa'] ?? 0) < time()) {
+            $this->hapus_sesi_scan($token);
+
+            return null;
+        }
+
+        return $sesi;
+    }
+
+    /** Hapus berkas sementara sesi scan; $kecualiArsip = nama arsip final yang dipertahankan. */
+    private function hapus_sesi_scan(string $token, string $kecualiArsip = ''): void
+    {
+        if (! preg_match('/^[a-f0-9]{32}$/', $token)) {
+            return;
+        }
+        $sesi = $this->session->userdata('scan_kk_' . $token);
+        $dir  = FCPATH . LOKASI_DOKUMEN;
+        foreach (['berkas_kerja', 'berkas_lurus'] as $k) {
+            if (! empty($sesi[$k])) {
+                @unlink($dir . basename($sesi[$k]));
+            }
+        }
+        foreach ((array) ($sesi['arsip'] ?? []) as $arsip) {
+            if ($arsip !== $kecualiArsip) {
+                @unlink($dir . basename($arsip));
+            }
+        }
+        $this->session->unset_userdata('scan_kk_' . $token);
+    }
+
+    /** Sapu berkas scan sementara yatim yang lebih tua dari 1 jam (disk sempit). */
+    private function bersihkan_scan_kedaluwarsa(): void
+    {
+        foreach ((array) glob(FCPATH . LOKASI_DOKUMEN . 'scan_tmp_*.jpg') as $f) {
+            if (@filemtime($f) < time() - 3600) {
+                @unlink($f);
+            }
+        }
+    }
+
+    private function tampil_manual_scan(string $scanToken, string $pesan = '')
+    {
+        $sesi = $this->ambil_sesi_scan($scanToken);
+        if (! $sesi) {
+            session_error('Sesi scan tidak ditemukan atau sudah kedaluwarsa. Unggah ulang foto KK.');
+            redirect('keluarga');
+        }
+        $data = [
+            'scan_token' => $scanToken,
+            'sudut_awal' => $sesi['sudut'] ?: [[0.06, 0.08], [0.94, 0.08], [0.94, 0.92], [0.06, 0.92]],
+            'peringatan' => $sesi['peringatan'] ?? [],
+            'pesan'      => $pesan,
+            'sisa_coba'  => max(0, 5 - (int) ($sesi['percobaan'] ?? 0)),
+        ];
+        if ($this->input->is_ajax_request()) {
+            $this->load->view('sid/kependudukan/ajax_import_scan_manual', $data);
+        } else {
+            $this->render('sid/kependudukan/ajax_import_scan_manual', $data);
+        }
+    }
+
+    /** Tombol Atur Sudut Manual dari pratinjau hasil. */
+    public function atur_sudut_scan_kk()
+    {
+        $this->redirect_hak_akses('u');
+        $scanToken = (string) $this->input->post('scan_token');
+
+        return $this->tampil_manual_scan($scanToken, 'Geser empat titik ke sudut KK yang benar, lalu tekan Luruskan & Scan Ulang.');
+    }
+
+    /** Gambar pratinjau hanya untuk sesi operator pemilik unggahan. */
+    public function gambar_scan_kk()
+    {
+        $this->redirect_hak_akses('u');
+        $scanToken = (string) $this->input->get('token');
+        $jenis     = $this->input->get('jenis') === 'lurus' ? 'berkas_lurus' : 'berkas_kerja';
+        $sesi      = $this->ambil_sesi_scan($scanToken);
+        $file      = $sesi ? FCPATH . LOKASI_DOKUMEN . basename((string) ($sesi[$jenis] ?? '')) : '';
+        if (! $sesi || empty($sesi[$jenis]) || ! is_file($file)) {
+            show_404();
+        }
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: no-store, private');
+        header('Content-Length: ' . filesize($file));
+        readfile($file);
+    }
+
+    /** Scan ulang dengan titik manual operator (maks 5 kali per unggahan). */
+    public function proses_sudut_manual_scan_kk()
+    {
+        $this->redirect_hak_akses('u');
+        @set_time_limit(180);
+        @ini_set('memory_limit', '512M');
+        $scanToken = (string) $this->input->post('scan_token');
+        $sesi      = $this->ambil_sesi_scan($scanToken);
+        if (! $sesi) {
+            session_error('Sesi scan tidak ditemukan atau sudah kedaluwarsa. Unggah ulang foto KK.');
+            redirect('keluarga');
+        }
+        if ((int) ($sesi['percobaan'] ?? 0) >= 5) {
+            return $this->tampil_manual_scan($scanToken, 'Batas scan ulang manual (5 kali) tercapai untuk unggahan ini. Unggah ulang foto KK yang lebih jelas.');
+        }
+
+        $mode  = (string) $this->input->post('mode');
+        $titik = null;
+        if ($mode !== 'asli') {
+            $titik = json_decode((string) $this->input->post('titik'), true);
+            $size  = @getimagesize(FCPATH . LOKASI_DOKUMEN . basename($sesi['berkas_kerja']));
+            $galat = \App\Libraries\KkScanOcrParser::validasiTitikManual($titik, $size && $size[1] > 0 ? $size[0] / $size[1] : 1.0);
+            if ($galat !== '') {
+                return $this->tampil_manual_scan($scanToken, $galat);
+            }
+        }
+
+        $sesi['percobaan'] = (int) ($sesi['percobaan'] ?? 0) + 1;
+        $parsed = \App\Libraries\KkScanOcrParser::parseGambarKerja(
+            FCPATH . LOKASI_DOKUMEN . basename($sesi['berkas_kerja']),
+            $titik
+        );
+        $meta = $parsed['scan_meta'] ?? [];
+        unset($parsed['scan_meta']);
+
+        // Ganti berkas lurus lama, jangan tinggalkan salinan tiap percobaan.
+        if (! empty($meta['berkas_lurus']) && is_file($meta['berkas_lurus'])) {
+            $dir   = $this->folder_scan_tmp();
+            $lurus = 'scan_tmp_' . bin2hex(random_bytes(16)) . '.jpg';
+            if (@rename($meta['berkas_lurus'], $dir . $lurus) || @copy($meta['berkas_lurus'], $dir . $lurus)) {
+                if (! empty($sesi['berkas_lurus'])) {
+                    @unlink($dir . basename($sesi['berkas_lurus']));
+                }
+                $sesi['berkas_lurus'] = $lurus;
+            }
+            @unlink($meta['berkas_lurus']);
+        }
+        $sesi['sudut']       = $meta['sudut'] ?? $titik;
+        $sesi['peringatan']  = $meta['peringatan'] ?? [];
+        $sesi['kedaluwarsa'] = time() + 1800;
+        $this->session->set_userdata('scan_kk_' . $scanToken, $sesi);
+
+        if (empty($parsed['header']['no_kk']) && empty($parsed['members'])) {
+            return $this->tampil_manual_scan($scanToken, 'Teks KK masih belum terbaca. Periksa titik sudut dan kualitas foto, atau pakai foto asli.');
+        }
+
+        $parsed['_scan_token'] = $scanToken;
+        $scanData = ['scan_meta' => $this->meta_untuk_view($meta), 'scan_token' => $scanToken];
+
+        return $this->siapkan_dan_tampilkan_preview_import(
+            $parsed,
+            FCPATH . LOKASI_DOKUMEN . basename($sesi['berkas_kerja']),
+            'jpg',
+            'KK_SCAN',
+            $scanData
+        );
     }
 
     public function proses_import_pdf()
@@ -1087,7 +1324,7 @@ class Keluarga extends Admin_Controller
         return $this->siapkan_dan_tampilkan_preview_import($parsed, $_FILES['kk_pdf']['tmp_name'], 'pdf', 'KK');
     }
 
-    private function siapkan_dan_tampilkan_preview_import(array $parsed, string $uploadedFile, string $ext, string $prefix = 'KK')
+    private function siapkan_dan_tampilkan_preview_import(array $parsed, string $uploadedFile, string $ext, string $prefix = 'KK', array $scanData = [])
     {
         $target_dir = FCPATH . LOKASI_DOKUMEN;
         if (! is_dir($target_dir)) {
@@ -1466,6 +1703,15 @@ class Keluarga extends Admin_Controller
         $this->session->set_userdata('impor_kk_' . $token, $parsed);
         $data['impor_token'] = $token;
         $data['parsed']      = $parsed;
+        $data['scan_meta']   = $scanData['scan_meta'] ?? null;
+        $data['scan_token']  = $scanData['scan_token'] ?? '';
+        if (! empty($parsed['_scan_token'])) {
+            $sesiScan = $this->session->userdata('scan_kk_' . $parsed['_scan_token']);
+            if ($sesiScan) {
+                $sesiScan['arsip'][] = $filename;
+                $this->session->set_userdata('scan_kk_' . $parsed['_scan_token'], $sesiScan);
+            }
+        }
 
         if ($this->input->is_ajax_request()) {
             $this->load->view('sid/kependudukan/ajax_import_pdf_preview', $data);
@@ -1515,6 +1761,10 @@ class Keluarga extends Admin_Controller
         if ($token) {
             $this->session->unset_userdata('impor_kk_' . $token);
         }
+        $scanToken = (string) ($this->input->post('scan_token') ?: ($parsed['_scan_token'] ?? ''));
+        if ($scanToken) {
+            $this->hapus_sesi_scan($scanToken);
+        }
         echo json_encode(['status' => true]);
     }
 
@@ -1539,6 +1789,9 @@ class Keluarga extends Admin_Controller
 
         $galat = $this->validasi_impor_kk($parsed);
         if ($galat) {
+            if (! empty($parsed['_scan_token'])) {
+                $this->hapus_sesi_scan((string) $parsed['_scan_token']);
+            }
             set_session('error_msg', $galat);
             redirect('keluarga');
         }
@@ -2033,6 +2286,9 @@ class Keluarga extends Admin_Controller
             redirect('keluarga');
         }
 
+        if (! empty($parsed['_scan_token'])) {
+            $this->hapus_sesi_scan((string) $parsed['_scan_token'], basename((string) ($parsed['pdf_file'] ?? '')));
+        }
         $this->cache->hapus_cache_untuk_semua('_wilayah');
         set_session('success', 1);
         set_session('flash_message', 'Data Kartu Keluarga dan Anggota berhasil disimpan/diperbarui. <a href="' . site_url("keluarga/kartu_keluarga/1/0/{$id_kk}") . '" target="_blank" class="btn btn-xs btn-primary" style="margin-left: 10px; color: #fff; text-decoration: none;"><i class="fa fa-external-link"></i> Lihat Kartu Keluarga</a>');

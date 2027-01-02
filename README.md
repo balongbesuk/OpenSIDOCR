@@ -4,6 +4,10 @@ Aplikasi **OpenSID Custom** ini merupakan versi modifikasi dari **OpenSID v2403.
 
 ---
 
+## 📷 Foto KK Miring Diluruskan Otomatis
+
+Foto KK yang miring/trapezoid diluruskan otomatis sebelum OCR memakai OpenCV yang sudah terpasang (tanpa paket/model tambahan, foto diproses lokal). Bila sudut tidak terdeteksi atau hasil OCR kosong, operator dapat **mengatur empat titik sudut secara manual** pada foto lalu scan ulang (maks 5 kali per unggahan). Pratinjau impor menampilkan foto asli bergaris sudut dan hasil lurus, disertai peringatan bila foto buram, silau, KK terlalu kecil, atau sudut terpotong. Tips foto: latar kontras, keempat sudut KK masuk bingkai, tanpa flash.
+
 ## 📦 Tutorial Instalasi Engine RapidOCR
 
 Engine RapidOCR dapat terpasang di server Anda melalui salah satu dari **2 metode mudah** di bawah ini:
@@ -23,11 +27,11 @@ Engine RapidOCR dapat terpasang di server Anda melalui salah satu dari **2 metod
 Jika Anda memiliki akses terminal SSH di VPS/Server:
 - **Di Linux Server / VPS (Ubuntu / Debian / cPanel)**:
   ```bash
-  pip3 install --user "rapidocr[onnxruntime]>=2,<4" "onnxruntime>=1.17,<2" "opencv-python-headless>=4,<5" pymupdf
+  pip3 install --user "rapidocr[onnxruntime]>=2,<4" "onnxruntime>=1.17,<2" "opencv-python-headless>=4,<6" pymupdf
   ```
 - **Di Local Windows Server (XAMPP / Laragon)**:
   ```bash
-  pip install "rapidocr[onnxruntime]>=2,<4" "onnxruntime>=1.17,<2" "opencv-python-headless>=4,<5" pymupdf
+  pip install "rapidocr[onnxruntime]>=2,<4" "onnxruntime>=1.17,<2" "opencv-python-headless>=4,<6" pymupdf
   ```
   *(Sistem juga mendukung fallback ke binary lokal `bin/rapidocr/win64/rapidocr.exe` jika tersedia)*.
 
@@ -40,7 +44,8 @@ Jika Anda memiliki akses terminal SSH di VPS/Server:
 - Kompatibel penuh dengan paket Python `rapidocr` versi terbaru maupun versi lama `rapidocr_onnxruntime`.
 - Berjalan 100% lokal di server Anda tanpa biaya API pihak ketiga, menjaga privasi kerahasiaan data kependudukan.
 
-### 2. Pra-pemrosesan Citra Cerdas (OpenCV CLAHE & Auto-Orientation)
+### 2. Pra-pemrosesan Citra Cerdas (Deteksi Sudut, OpenCV CLAHE & Auto-Orientation)
+- **Deteksi Sudut & Pelurusan Perspektif**: Empat sudut KK pada foto dicari dengan OpenCV (Canny multi-kanal + Otsu), divalidasi ketat (konveks, luas dan rasio landscape KK wajar, skor keyakinan), lalu foto diluruskan dengan `warpPerspective` sebelum OCR sehingga foto miring/trapezoid terbaca tegak. Bila sudut tidak meyakinkan, foto asli dipakai apa adanya dan hasil lurus yang gagal dibaca otomatis dicoba ulang dari foto asli. Tanpa paket/model tambahan: memakai OpenCV yang sudah terpasang untuk RapidOCR, foto tidak dikirim ke pihak ketiga.
 - **Contrast Limited Adaptive Histogram Equalization (CLAHE)**: Meningkatkan kontras lokal pada foto KK yang gelap, buram, atau kurang pencahayaan.
 - **Mild Sharpening Filter**: Mempertajam tepi huruf/angka tipis pada cetakan fotokopi KK.
 - **Auto-Orientation & Landscape Fix**: Otomatis mendeteksi dokumen foto tegak (portrait) dan memutarnya ke posisi standar horizontal (landscape).

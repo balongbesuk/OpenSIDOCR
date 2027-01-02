@@ -1,5 +1,18 @@
 # Changelog
 
+## 2027-01-02
+
+### Deteksi sudut otomatis + titik manual + pratinjau hasil lurus foto KK (v1.2.20)
+- Fitur: foto KK kini dicari empat sudutnya dengan OpenCV yang sudah terpasang untuk RapidOCR (Canny grayscale + tiap kanal warna, Otsu dua polaritas, `approxPolyDP`), divalidasi ketat — segiempat konveks, luas 12–98,5% bingkai, rasio landscape KK 1,12–2,05, sisi berhadapan tidak timpang ekstrem, sudut interior 50–130 derajat, dukungan tepi, dan skor keyakinan minimal 0,65 — lalu diluruskan dengan `warpPerspective` sebelum RapidOCR membaca. Foto miring beberapa derajat atau trapezoid karena sudut pengambilan kini terbaca tegak.
+- Pengaman: bila sudut tidak meyakinkan (dokumen terpotong bingkai, latar sewarna, berkas rusak, OpenCV tidak tersedia), foto asli dipakai apa adanya seperti sebelumnya; bila hasil lurus gagal dibaca, OCR otomatis mencoba foto asli sebelum fallback CLAHE+sharpen dan rotasi 90/-90/180 yang sudah ada. Pratinjau impor tetap read-only.
+- Atur sudut manual: bila deteksi gagal/ragu atau OCR kosong, operator dapat menggeser empat titik sudut pada foto (sentuh HP/mouse), lalu server meluruskan dan scan ulang (maks 5 kali per unggahan); tombol yang sama tersedia di pratinjau hasil bila sudut meleset. Browser hanya mengirim empat koordinat, tanpa kamera live/OpenCV.js.
+- Pratinjau hasil lurus: pratinjau impor menampilkan foto asli dengan garis sudut dan gambar hasil lurus yang dibaca OCR, hanya untuk sesi operator pemilik unggahan, agar crop yang terpotong terlihat sebelum simpan.
+- Peringatan kualitas foto: buram, silau, KK terlalu kecil, sudut terpotong bingkai, dan resolusi rendah diberi penjelasan + saran foto ulang tanpa menolak keras selama OCR masih bisa jalan.
+- Hasil OCR terbaik: kandidat hasil lurus, foto asli, kontras+sharpen, dan rotasi dinilai kelengkapannya (nomor KK 16 digit, anggota, NIK valid, field inti); berhenti dini bila sudah lengkap agar shared hosting tidak boros.
+- Keamanan shared hosting: berkas sementara terikat sesi dengan nama acak, koordinat divalidasi server, gambar kerja maks 1400-1600px, berkas sementara dihapus saat Batal/Simpan/kedaluwarsa dan disapu bila yatim lebih dari 1 jam.
+- Installer: pin `opencv-python-headless` dilonggarkan dari `<5` menjadi `<6` agar reinstall tidak menurunkan OpenCV 5.x yang sudah berjalan; kode hanya memakai API stabil 4.x/5.x.
+- Tanpa dependensi/model baru dan tanpa unduhan saat scan; foto KK tetap diproses lokal. Komentar pipeline lama yang menyebut "Deskew" padahal belum ada kini disesuaikan dengan isi sebenarnya.
+
 ## 2027-01-01
 
 ### Atribusi KK per dusun satu definisi (v1.2.19)

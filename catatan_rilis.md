@@ -1,5 +1,14 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.20 (Foto KK Miring Diluruskan + Atur Sudut Manual)
+
+1. **Deteksi sudut KK:** foto KK yang miring atau trapezoid kini diluruskan otomatis sebelum OCR, memakai OpenCV yang sudah terpasang untuk RapidOCR — tanpa paket/model tambahan dan foto tetap diproses lokal.
+2. **Tetap aman bila ragu:** bila empat sudut tidak meyakinkan, foto asli dipakai seperti sebelumnya; hasil lurus yang gagal dibaca dicoba ulang dari foto asli, lalu fallback kontras dan rotasi yang sudah ada.
+3. **Atur sudut manual:** bila sudut gagal terdeteksi atau hasil OCR kosong/meleset, operator dapat menggeser empat titik sudut pada foto lalu scan ulang (maks 5 kali per unggahan).
+4. **Pratinjau hasil lurus + peringatan kualitas:** operator melihat foto asli bergaris sudut dan hasil lurus sebelum simpan; foto buram/silau/terlalu kecil/terpotong diberi peringatan dan saran foto ulang.
+5. **Hasil OCR terbaik otomatis:** sistem memilih hasil paling lengkap dari hasil lurus, foto asli, dan varian kontras, berhenti dini bila sudah lengkap.
+6. **Pratinjau data tidak berubah:** hasil impor tetap read-only dan wajib diperiksa operator seperti sebelumnya.
+
 ### Rilis v1.2.19 (Atribusi KK Per Dusun)
 
 1. **KK per dusun selaras semua halaman:** Data Wilayah, Rekapitulasi/Laporan, dan filter Keluarga memakai cluster kepala keluarga, sama dengan jiwa per wilayah; tidak ada lagi KK bergeser antar dusun antar halaman.

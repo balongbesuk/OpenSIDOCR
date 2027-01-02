@@ -218,7 +218,9 @@ $has_any_pkg  = $has_new || ! empty($info['has_old']) || $has_onnx || $has_openc
 						<button type="button" class="btn btn-info btn-flat" id="file_browser_scan"><i class="fa fa-folder-open"></i> Browse</button>
 					</span>
 				</div>
-				<p class="help-block text-muted" style="margin-top: 6px;"><i>Unggah hasil scan / foto fotokopi Kartu Keluarga (.jpg, .jpeg, .png, .pdf). Sistem akan membaca teks dokumen menggunakan RapidOCR ONNX Engine.</i></p>
+				<p class="help-block text-muted" style="margin-top: 6px;"><i>Unggah hasil scan / foto fotokopi Kartu Keluarga (.jpg, .jpeg, .png, .pdf). Sistem akan membaca teks dokumen menggunakan RapidOCR ONNX Engine.
+				Foto KK miring akan diluruskan otomatis; bila sudut tidak terdeteksi, Anda dapat mengatur empat titik sudut secara manual.
+				Tips: letakkan KK di latar kontras, keempat sudut masuk bingkai, tanpa flash agar tidak silau.</i></p>
 			</div>
 		</div>
 		<div class="modal-footer">
