@@ -1198,6 +1198,7 @@ class Keluarga extends Admin_Controller
             'peringatan' => $sesi['peringatan'] ?? [],
             'pesan'      => $pesan,
             'sisa_coba'  => max(0, 5 - (int) ($sesi['percobaan'] ?? 0)),
+            'halaman_penuh' => ! $this->input->is_ajax_request(),
         ];
         if ($this->input->is_ajax_request()) {
             $this->load->view('sid/kependudukan/ajax_import_scan_manual', $data);

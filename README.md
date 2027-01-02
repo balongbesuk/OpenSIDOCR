@@ -6,7 +6,7 @@ Aplikasi **OpenSID Custom** ini merupakan versi modifikasi dari **OpenSID v2403.
 
 ## 📷 Foto KK Miring Diluruskan Otomatis
 
-Foto KK yang miring/trapezoid diluruskan otomatis sebelum OCR memakai OpenCV yang sudah terpasang (tanpa paket/model tambahan, foto diproses lokal). Bila sudut tidak terdeteksi atau hasil OCR kosong, operator dapat **mengatur empat titik sudut secara manual** pada foto lalu scan ulang (maks 5 kali per unggahan). Pratinjau impor menampilkan foto asli bergaris sudut dan hasil lurus, disertai peringatan bila foto buram, silau, KK terlalu kecil, atau sudut terpotong. Tips foto: latar kontras, keempat sudut KK masuk bingkai, tanpa flash.
+Foto KK yang miring/trapezoid diluruskan otomatis sebelum OCR memakai OpenCV yang sudah terpasang (tanpa paket/model tambahan, foto diproses lokal). Bila sudut tidak terdeteksi atau hasil OCR kosong, operator dapat **mengatur empat titik sudut secara manual** pada foto lalu scan ulang (maks 5 kali per unggahan). Pratinjau impor menampilkan foto asli bergaris sudut dan hasil lurus, disertai peringatan bila foto buram, silau, KK terlalu kecil, atau sudut terpotong. Hasil lurus dan foto asli selalu dibandingkan agar anggota tidak hilang karena berhenti dini; tombol Unggah KK Lain dari hasil scan kembali ke dialog scan, dan Batal membersihkan sesi scan sementara. Tips foto: latar kontras, keempat sudut KK masuk bingkai, tanpa flash.
 
 ## 📦 Tutorial Instalasi Engine RapidOCR
 

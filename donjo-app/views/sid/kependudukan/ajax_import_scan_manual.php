@@ -1,8 +1,23 @@
 <?php
 $sudut_awal = $sudut_awal ?? [[0.06, 0.08], [0.94, 0.08], [0.94, 0.92], [0.06, 0.92]];
 $label_sudut = ['Kiri Atas', 'Kanan Atas', 'Kanan Bawah', 'Kiri Bawah'];
+$halaman_penuh = ! empty($halaman_penuh);
 ?>
-<div class="modal-body">
+<?php if ($halaman_penuh): ?>
+<div class="content-wrapper">
+	<section class="content-header">
+		<h1>Atur Sudut Foto KK</h1>
+		<ol class="breadcrumb">
+			<li><a href="<?= site_url('hom_sid') ?>"><i class="fa fa-home"></i> Home</a></li>
+			<li><a href="<?= site_url('keluarga') ?>">Data Keluarga</a></li>
+			<li class="active">Atur Sudut Manual</li>
+		</ol>
+	</section>
+	<section class="content" id="maincontent">
+		<div class="box box-info">
+			<div class="box-body">
+<?php endif; ?>
+<div class="modal-body" style="max-width:100%;overflow-x:hidden;box-sizing:border-box;">
 	<?php if (! empty($pesan)): ?>
 		<div class="alert alert-warning" style="font-size:13px;">
 			<i class="fa fa-exclamation-triangle"></i> <?= html_escape($pesan) ?>
@@ -19,9 +34,9 @@ $label_sudut = ['Kiri Atas', 'Kanan Atas', 'Kanan Bawah', 'Kiri Bawah'];
 		Sisa scan ulang manual: <strong><?= (int) ($sisa_coba ?? 0) ?> kali</strong>.
 	</p>
 
-	<div id="scan-manual-wrap" style="position:relative;max-width:100%;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;background:#222;">
+	<div id="scan-manual-wrap" style="position:relative;width:100%;max-width:100%;margin:0 auto;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:#222;box-sizing:border-box;">
 		<img id="scan-manual-img" src="<?= site_url('keluarga/gambar_scan_kk?token=' . urlencode($scan_token) . '&jenis=asli') ?>"
-			alt="Foto KK yang diunggah" style="display:block;width:100%;height:auto;" draggable="false">
+			alt="Foto KK yang diunggah" style="display:block;width:100%;max-width:100%;height:auto;" draggable="false">
 		<svg id="scan-manual-svg" style="position:absolute;inset:0;width:100%;height:100%;" viewBox="0 0 100 100" preserveAspectRatio="none">
 			<polygon id="scan-manual-poly" points="" fill="rgba(60,141,188,0.18)" stroke="#3c8dbc" stroke-width="0.7" vector-effect="non-scaling-stroke"></polygon>
 		</svg>
@@ -44,7 +59,7 @@ $label_sudut = ['Kiri Atas', 'Kanan Atas', 'Kanan Bawah', 'Kiri Bawah'];
 		<input type="hidden" name="scan_token" value="<?= html_escape($scan_token) ?>">
 		<input type="hidden" name="titik" id="scan-manual-titik" value="">
 		<input type="hidden" name="mode" id="scan-manual-mode" value="manual">
-		<div class="modal-footer" style="padding-left:0;padding-right:0;">
+		<div class="modal-footer" style="padding-left:0;padding-right:0;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;">
 			<button type="button" class="btn btn-social btn-flat btn-danger btn-sm" id="scan-manual-batal"><i class="fa fa-times"></i> Batal</button>
 			<button type="button" class="btn btn-social btn-flat btn-default btn-sm" id="scan-manual-reset"><i class="fa fa-undo"></i> Reset Titik</button>
 			<button type="submit" class="btn btn-social btn-flat btn-default btn-sm" id="scan-manual-asli"><i class="fa fa-image"></i> Pakai Foto Asli</button>
@@ -52,6 +67,12 @@ $label_sudut = ['Kiri Atas', 'Kanan Atas', 'Kanan Bawah', 'Kiri Bawah'];
 		</div>
 	</form>
 </div>
+<?php if ($halaman_penuh): ?>
+			</div>
+		</div>
+	</section>
+</div>
+<?php endif; ?>
 <script type="text/javascript">
 (function() {
 	var titik = <?= json_encode(array_values($sudut_awal)) ?>;
@@ -115,10 +136,18 @@ $label_sudut = ['Kiri Atas', 'Kanan Atas', 'Kanan Bawah', 'Kiri Bawah'];
 		if (csrf) body += '&' + encodeURIComponent(csrfName) + '=' + encodeURIComponent(csrf.value);
 		fetch('<?= site_url('keluarga/batal_import_pdf') ?>', {
 			method: 'POST',
+			credentials: 'same-origin',
 			headers: {'Content-Type': 'application/x-www-form-urlencoded'},
 			body: body
 		}).finally(function() {
-			$('#modalBox').modal('hide');
+			// Di modal cukup tutup modal; di halaman penuh kembali ke
+			// Data Keluarga (sebelumnya Batal tidak bereaksi di sana).
+			var modal = document.getElementById('modalBox');
+			if (modal && modal.classList.contains('in') && window.jQuery) {
+				$('#modalBox').modal('hide');
+			} else {
+				window.location.href = '<?= site_url('keluarga') ?>';
+			}
 		});
 	});
 

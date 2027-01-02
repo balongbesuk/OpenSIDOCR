@@ -1506,12 +1506,15 @@ PYTHON;
     /**
      * Jalankan OCR pada kandidat gambar berurutan dan pilih hasil paling
      * lengkap. Berhenti dini bila kandidat sudah lengkap (hemat shared
-     * hosting) atau server kehabisan memori.
+     * hosting) atau server kehabisan memori. Tahap utama (hasil lurus vs
+     * foto asli) wajib membandingkan semua kandidat: hasil 1 anggota yang
+     * tampak lengkap bisa menyembunyikan anggota lain yang terbaca di
+     * kandidat berikutnya (temuan uji live v1.2.20).
      *
      * @param array<int,array{nama:string,path:string}> $kandidat
-     * @return array{hasil:array,terpilih:string,skor:int,lengkap:bool}
+     * @return array{hasil:array,terpilih:string,skor:int,lengkap:bool,jumlah_anggota:int}
      */
-    private static function ocrKandidatTerbaik(array $kandidat, array &$createdTempFiles): array
+    private static function ocrKandidatTerbaik(array $kandidat, array &$createdTempFiles, bool $berhentiDini = true): array
     {
         $terbaik = ['status' => false, 'header' => [], 'members' => []];
         $namaTerpilih = '';
@@ -1532,7 +1535,7 @@ PYTHON;
                 $skorTerbaik = $nilai['skor'];
                 $lengkap = $nilai['lengkap'];
             }
-            if ($nilai['lengkap']) {
+            if ($berhentiDini && $nilai['lengkap']) {
                 break;
             }
             if (strpos(self::$lastError, 'bad_alloc') !== false || strpos(self::$lastError, 'Out of Memory') !== false) {
@@ -1541,7 +1544,10 @@ PYTHON;
             }
         }
 
-        return ['hasil' => $terbaik, 'terpilih' => $namaTerpilih, 'skor' => max($skorTerbaik, 0), 'lengkap' => $lengkap];
+        return [
+            'hasil' => $terbaik, 'terpilih' => $namaTerpilih, 'skor' => max($skorTerbaik, 0),
+            'lengkap' => $lengkap, 'jumlah_anggota' => count((array) ($terbaik['members'] ?? [])),
+        ];
     }
 
     /**
@@ -1589,17 +1595,29 @@ PYTHON;
             }
             $kandidat[] = ['nama' => 'foto asli', 'path' => $fixedImage];
 
-            $pilih = self::ocrKandidatTerbaik($kandidat, $createdTempFiles);
+            // Bandingkan hasil lurus dan foto asli selalu (maks 2 OCR):
+            // berhenti dini pada 1 anggota lengkap pernah menyembunyikan
+            // anggota lain. Kontras+sharpen dicoba bila belum lengkap atau
+            // anggota terbaca < 3; rotasi hanya bila masih belum lengkap.
+            $pilih = self::ocrKandidatTerbaik($kandidat, $createdTempFiles, false);
             $result = $pilih['hasil'];
 
-            if (! $pilih['lengkap'] && strpos(self::$lastError, 'kehabisan RAM') === false) {
-                // Fallback kontras/sharpen, lalu rotasi bila dokumen terbalik.
-                $lanjutan = [];
+            if ((! $pilih['lengkap'] || $pilih['jumlah_anggota'] < 3) && strpos(self::$lastError, 'kehabisan RAM') === false) {
                 $preprocessed = self::preprocessImage($lurusImage ?: $fixedImage);
                 if ($preprocessed !== ($lurusImage ?: $fixedImage)) {
                     $createdTempFiles[] = $preprocessed;
-                    $lanjutan[] = ['nama' => 'kontras+sharpen', 'path' => $preprocessed];
+                    $pilih2 = self::ocrKandidatTerbaik(
+                        [['nama' => 'kontras+sharpen', 'path' => $preprocessed]],
+                        $createdTempFiles
+                    );
+                    if ($pilih2['skor'] > $pilih['skor']) {
+                        $pilih = $pilih2;
+                        $result = $pilih2['hasil'];
+                    }
                 }
+            }
+            if (! $pilih['lengkap'] && strpos(self::$lastError, 'kehabisan RAM') === false) {
+                $lanjutan = [];
                 foreach ([90, -90, 180] as $angle) {
                     $rotatedPath = self::rotateImage($fixedImage, $angle);
                     if ($rotatedPath !== $fixedImage) {
@@ -1675,10 +1693,10 @@ PYTHON;
                 $kandidat[] = ['nama' => 'hasil lurus manual', 'path' => $lurusImage];
             }
             $kandidat[] = ['nama' => 'foto asli', 'path' => $gambarKerja];
-            $pilih = self::ocrKandidatTerbaik($kandidat, $createdTempFiles);
+            $pilih = self::ocrKandidatTerbaik($kandidat, $createdTempFiles, false);
             $result = $pilih['hasil'];
 
-            if (! $pilih['lengkap'] && strpos(self::$lastError, 'kehabisan RAM') === false) {
+            if ((! $pilih['lengkap'] || $pilih['jumlah_anggota'] < 3) && strpos(self::$lastError, 'kehabisan RAM') === false) {
                 $preprocessed = self::preprocessImage($lurusImage ?: $gambarKerja);
                 if ($preprocessed !== ($lurusImage ?: $gambarKerja)) {
                     $createdTempFiles[] = $preprocessed;

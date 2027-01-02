@@ -1,6 +1,6 @@
 <div class="content-wrapper">
 	<section class="content-header">
-		<h1>Pratinjau Impor Kartu Keluarga (PDF)</h1>
+		<h1>Pratinjau Impor Kartu Keluarga<?= ! empty($scan_token) ? ' (Scan/Foto)' : ' (PDF)' ?></h1>
 		<ol class="breadcrumb">
 			<li><a href="<?= site_url('hom_sid') ?>"><i class="fa fa-home"></i> Home</a></li>
 			<li><a href="<?= site_url('keluarga') ?>">Data Keluarga</a></li>
@@ -29,6 +29,8 @@
 				<?= html_escape(strip_tags($warning_kk_lama)) ?>
 			</div>
 		<?php endif; ?>
+
+		<?php $this->load->view('sid/kependudukan/_scan_preview_panel', ['scan_meta' => $scan_meta ?? null, 'scan_token' => $scan_token ?? '']); ?>
 
 		<form id="form_simpan_pdf" action="<?= site_url('keluarga/simpan_import_pdf') ?>" method="POST" class="form-horizontal">
 			<?php if ($this->config->config['csrf_protection']): ?>
@@ -223,8 +225,9 @@
 					</div>
 				</div>
 				<div class="box-footer">
-					<a href="<?= site_url('keluarga') ?>" class="btn btn-default btn-sm"><i class="fa fa-times"></i> Batal</a>
-					<a href="<?= site_url('keluarga/dialog_import_pdf') ?>" data-remote="false" data-toggle="modal" data-target="#modalBox" data-title="Impor Kartu Keluarga (PDF)" class="btn btn-primary btn-sm"><i class="fa fa-upload"></i> Unggah KK Lain</a>
+					<button type="button" class="btn btn-default btn-sm" onclick="fetch('<?= site_url('keluarga/batal_import_pdf') ?>',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'impor_token=<?= html_escape($impor_token ?? '') ?>&scan_token=<?= html_escape($scan_token ?? '') ?>&<?= $this->security->get_csrf_token_name() ?>=<?= $this->security->get_csrf_hash() ?>'}).finally(function(){location.href='<?= site_url('keluarga') ?>';})"><i class="fa fa-times"></i> Batal</button>
+					<?php $dialogLain = ! empty($scan_token) ? ['keluarga/dialog_import_scan_kk', 'Impor Scan / Foto KK (OCR)'] : ['keluarga/dialog_import_pdf', 'Impor Kartu Keluarga (PDF)']; ?>
+					<a href="<?= site_url($dialogLain[0]) ?>" data-remote="false" data-toggle="modal" data-target="#modalBox" data-title="<?= html_escape($dialogLain[1]) ?>" class="btn btn-primary btn-sm"><i class="fa fa-upload"></i> Unggah KK Lain</a>
 					<?php if (! empty($warning_kk_duplikat)): ?>
 						<button type="button" class="btn btn-success btn-sm pull-right" data-toggle="modal" data-target="#modal-konfirmasi-simpan-kk"><i class="fa fa-save"></i> Simpan ke Database</button>
 					<?php else: ?>

@@ -1,5 +1,12 @@
 Aplikasi **OpenSIDOCR** merupakan pengembangan lanjutan dari **OpenSID versi 2403.0.0** dan seterusnya oleh Tim OpenSIDOCR ([balongbesuk/OpenSIDOCR](https://github.com/balongbesuk/OpenSIDOCR)).
 
+### Rilis v1.2.21 (Perbaikan Pratinjau Scan & Titik Manual)
+
+1. **Anggota tidak hilang karena berhenti dini:** hasil lurus dan foto asli selalu dibandingkan, dan varian kontras dicoba bila anggota terbaca kurang dari 3, agar anggota lain tidak tersembunyi di kandidat berikutnya.
+2. **Panel hasil pelurusan tampil di pratinjau scan:** foto bergaris sudut, hasil lurus, peringatan kualitas, dan tombol Atur Sudut Manual kini muncul pada halaman pratinjau hasil unggah scan; impor PDF tidak berubah.
+3. **Unggah KK Lain sesuai jalur:** hasil scan kembali ke dialog scan, hasil PDF ke dialog PDF.
+4. **Halaman titik manual rapi dan Batal bekerja:** tidak lagi melebar tertutup sidebar, dan Batal membersihkan sesi lalu kembali ke Data Keluarga.
+
 ### Rilis v1.2.20 (Foto KK Miring Diluruskan + Atur Sudut Manual)
 
 1. **Deteksi sudut KK:** foto KK yang miring atau trapezoid kini diluruskan otomatis sebelum OCR, memakai OpenCV yang sudah terpasang untuk RapidOCR — tanpa paket/model tambahan dan foto tetap diproses lokal.

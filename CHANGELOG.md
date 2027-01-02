@@ -2,6 +2,13 @@
 
 ## 2027-01-02
 
+### Perbaikan pratinjau scan, kandidat OCR, dan titik manual (v1.2.21)
+- Fix kandidat OCR: tahap utama kini selalu membandingkan hasil lurus dan foto asli, dan kontras+sharpen dicoba bila anggota terbaca kurang dari 3. Sebelumnya berhenti dini pada hasil 1 anggota yang tampak lengkap dapat menyembunyikan anggota lain yang terbaca di kandidat berikutnya (temuan uji dummy live v1.2.20: 1 dari 3 anggota).
+- Fix pratinjau hasil scan halaman penuh: panel hasil pelurusan (foto asli bergaris sudut, hasil lurus, peringatan kualitas, tombol Atur Sudut Manual) kini tampil juga pada pratinjau non-ajax yang dipakai alur unggah scan, melalui panel bersama `_scan_preview_panel`; sebelumnya hanya view modal yang memuatnya. Panel dipindah keluar form simpan (tidak ada lagi form bersarang). Impor PDF murni tidak menampilkan panel scan.
+- Fix Unggah KK Lain: dari hasil scan kembali ke dialog Impor Scan/Foto KK, dari hasil PDF tetap ke dialog PDF.
+- Fix halaman titik manual: tampilan halaman penuh kini memakai kerangka content-wrapper/box, lebar dibatasi 100% tanpa overflow horizontal, tombol membungkus di layar sempit; titik tetap bisa digeser sentuh/mouse.
+- Fix Batal: tombol Batal halaman manual kini kembali ke Data Keluarga sesudah membersihkan sesi/berkas sementara (sebelumnya hanya menutup modal yang tidak ada di halaman penuh); Batal pratinjau halaman penuh juga membersihkan sesi impor/scan, bukan sekadar tautan.
+
 ### Deteksi sudut otomatis + titik manual + pratinjau hasil lurus foto KK (v1.2.20)
 - Fitur: foto KK kini dicari empat sudutnya dengan OpenCV yang sudah terpasang untuk RapidOCR (Canny grayscale + tiap kanal warna, Otsu dua polaritas, `approxPolyDP`), divalidasi ketat — segiempat konveks, luas 12–98,5% bingkai, rasio landscape KK 1,12–2,05, sisi berhadapan tidak timpang ekstrem, sudut interior 50–130 derajat, dukungan tepi, dan skor keyakinan minimal 0,65 — lalu diluruskan dengan `warpPerspective` sebelum RapidOCR membaca. Foto miring beberapa derajat atau trapezoid karena sudut pengambilan kini terbaca tegak.
 - Pengaman: bila sudut tidak meyakinkan (dokumen terpotong bingkai, latar sewarna, berkas rusak, OpenCV tidak tersedia), foto asli dipakai apa adanya seperti sebelumnya; bila hasil lurus gagal dibaca, OCR otomatis mencoba foto asli sebelum fallback CLAHE+sharpen dan rotasi 90/-90/180 yang sudah ada. Pratinjau impor tetap read-only.
